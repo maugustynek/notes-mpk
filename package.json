@@ -1,0 +1,8 @@
+{
+  "name": "notes-mpk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Notes MPK – dziennik zaliczonych linii i przystanków komunikacji miejskiej w Krakowie",
+  "engines": { "node": ">=18" }
+}
