@@ -224,6 +224,42 @@
   .auth-tabs button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
   .auth-info { background: #eef6f1; color: #1d5c37; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
   .auth-err { color: #c8102e; font-size: 14px; min-height: 1em; margin: 8px 0 0; }
+  nav.topnav a { position: relative; }
+  .nav-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: #1b1f27; font-size: 10px; font-weight: 800; font-style: normal; display: grid; place-items: center; }
+  .profile { background: linear-gradient(160deg, var(--navy) 0%, #24508a 100%); color: #fff; border-radius: 18px; padding: 18px; margin-bottom: 6px; box-shadow: 0 8px 24px rgba(20,50,92,.25); }
+  .profile-top { display: flex; align-items: center; gap: 14px; }
+  .profile-avatar { flex: none; width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; border: 2px solid rgba(255,255,255,.35); }
+  .profile-avatar svg { width: 44px; height: 44px; }
+  .profile-id { min-width: 0; flex: 1; }
+  .profile-id h2 { margin: 0 0 6px; font-size: 22px; overflow-wrap: anywhere; }
+  .profile-acc { background: rgba(255,255,255,.14); border: 0; color: #fff; border-radius: 99px; padding: 6px 12px; font-size: 13px; cursor: pointer; max-width: 100%; text-align: left; }
+  .profile-sync { display: block; font-size: 12px; opacity: .75; margin-top: 6px; min-height: 1em; }
+  .profile-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 10px; }
+  .profile-stats button { background: rgba(255,255,255,.1); border: 0; border-radius: 12px; color: #fff; padding: 10px 4px; cursor: pointer; }
+  .profile-stats b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .profile-stats span { font-size: 12px; opacity: .8; }
+  .profile-ach { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.3); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .profile-ach em { margin-left: auto; font-style: normal; font-size: 12px; opacity: .7; }
+  .profile-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .profile-actions .btn { padding: 12px 8px; font-size: 14px; }
+  .profile-actions .btn:not(.secondary) { background: var(--accent); color: #1b1f27; }
+  .profile-actions .btn.secondary { background: rgba(255,255,255,.95); }
+  .bi svg { width: 18px; height: 18px; display: block; }
+  .inbox { padding: 4px 14px; }
+  .inbox-empty { padding: 14px; text-align: center; color: var(--muted); font-size: 14px; }
+  .note { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .note:last-child { border-bottom: 0; }
+  .note-t { flex: 1; min-width: 150px; font-size: 14px; }
+  .friend-res { margin-top: 12px; max-height: 50vh; overflow-y: auto; }
+  .friend { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
+  .friend-h { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brush-btn { flex: none; width: 30px; height: 30px; margin-left: -6px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; color: var(--navy); cursor: pointer; padding: 0; }
+  .brush-btn svg { width: 16px; height: 16px; }
+  .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin: 12px 0; }
+  .sw { aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+  .sw.on { box-shadow: 0 0 0 3px var(--ink); }
+  .custom-color { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; padding: 8px 0; }
+  .custom-color input { width: 56px; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -449,21 +485,25 @@ const ICON = {
   stops: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   ridden: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  addUser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4.4 3.6-7 8-7 1.6 0 3.1.3 4.3 1M19 14v6M16 17h6"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  brush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 9.2 12z"/><path d="M9 12.2c-2.3 0-4 1.8-4 4 0 1.7-1 2.8-3 2.8 1.3 1.6 3.2 2.5 5.3 2.5 3 0 5.2-2.2 5.2-5.1z"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
   archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>',
-  data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
 };
 
 let activeNav = "lines";
 function nav(active) { activeNav = active; return ""; } // menu dokleja render() na samej górze
 function navHtml(active) {
-  const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}<span>${label}</span></a>`;
-  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Dane")}</nav>`;
+  const n = typeof pendingCount === "function" && loggedIn() ? pendingCount() : 0;
+  const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}${key === "data" && n ? `<i class="nav-badge">${n}</i>` : ""}<span>${label}</span></a>`;
+  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Konto")}</nav>`;
 }
 function accChip() {
   if (!loggedIn()) return "";
   const n = pendingCount();
-  return `<button class="acc-chip" onclick="location.hash='#/konta'" aria-label="Konta">${active && active.role === "follower" ? "👁 " : ""}<span>${esc(active ? active.name : "Wybierz konto")}</span> ▾${n ? `<span class="dot-badge">${n}</span>` : ""}</button>`;
+  return `<button class="acc-chip" onclick="location.hash='#/dane'" aria-label="Konto">${active && active.role === "follower" ? "👁 " : ""}<span>${esc(active ? active.name : "Wybierz konto")}</span> ▾${n ? `<span class="dot-badge">${n}</span>` : ""}</button>`;
 }
 function roBanner() {
   return readOnly() ? `<div class="ro-banner">👁 Podgląd konta <b>${esc(active.name)}</b> (${esc(active.ownerName || "")}): tylko do odczytu, bez dat.</div>` : "";
@@ -746,24 +786,133 @@ function archiveBody() {
 }
 function viewArchive() { ui.tab = "archive"; return viewLines(); }
 
+function inboxItems() {
+  if (!meInfo) return [];
+  const items = [];
+  for (const a of meInfo.accounts) for (const p of a.requests) items.push({ kind: "request", acc: a, p });
+  for (const a of meInfo.invites) items.push({ kind: "invite", acc: a });
+  return items;
+}
+function inboxHtml() {
+  const items = inboxItems();
+  if (!items.length) return `<div class="inbox-empty">Brak nowych powiadomień.</div>`;
+  return items.map((x) => x.kind === "request"
+    ? `<div class="note"><span class="avatar small">${esc(x.p.name.slice(0, 1).toUpperCase())}</span>
+        <span class="note-t"><b>${esc(x.p.name)}</b> chce obserwować Twoje konto <b>${esc(x.acc.name)}</b></span>
+        <span class="pbtns"><button class="mini-btn ok" onclick="accAction('approve', { id: '${esc(x.acc.id)}', uid: '${esc(x.p.uid)}' }, 'Zaakceptowano.')">Przyjmij</button><button class="mini-btn" onclick="accAction('reject', { id: '${esc(x.acc.id)}', uid: '${esc(x.p.uid)}' })">Odrzuć</button></span></div>`
+    : `<div class="note"><span class="avatar small editor">✎</span>
+        <span class="note-t"><b>${esc(x.acc.ownerName)}</b> zaprasza Cię do edycji konta <b>${esc(x.acc.name)}</b></span>
+        <span class="pbtns"><button class="mini-btn ok" onclick="accAction('acceptInvite', { id: '${esc(x.acc.id)}' }, 'Możesz teraz edytować to konto.')">Przyjmij</button><button class="mini-btn" onclick="accAction('declineInvite', { id: '${esc(x.acc.id)}' })">Odrzuć</button></span></div>`).join("");
+}
 function viewData() {
   const d = state.dataset;
-  return header("Dane") + `<main>
+  if (!meInfo) refreshMe();
+  const m = meInfo || { accounts: [], editing: [], following: [], invites: [], requested: [], user: { username: auth.username } };
+  const own = m.accounts, editing = m.editing, following = m.following.filter((f) => f.role === "follower");
+  const followers = new Set(own.flatMap((a) => a.followers.map((p) => p.uid))).size;
+  const watching = m.following.length;
+  const inbox = inboxItems().length;
+  return header("Konto", { noChip: true }) + `<main>
+    <section class="profile">
+      <div class="profile-top">
+        <span class="profile-avatar">${ICON.data}</span>
+        <div class="profile-id"><h2>${esc(m.user.username)}</h2>
+          <button class="profile-acc" onclick="openAccountPicker()">${readOnly() ? "👁 " : ""}Aktywne konto: <b>${esc(active ? active.name : "brak")}</b> ▾</button>
+          <span class="profile-sync" id="syncStatus">${syncStatusText()}</span></div>
+      </div>
+      <div class="profile-stats">
+        <button onclick="scrollToId('secFollowing')"><b>${watching}</b><span>obserwowani</span></button>
+        <button onclick="scrollToId('secOwn')"><b>${followers}</b><span>obserwujący</span></button>
+        <button onclick="scrollToId('secOwn')"><b>${own.length}/5</b><span>konta</span></button>
+      </div>
+      <div class="profile-ach">🏆 <span>Osiągnięcia</span><em>wkrótce</em></div>
+      <div class="profile-actions">
+        <button class="btn" onclick="addFriend()"><span class="bi">${ICON.addUser}</span>Dodaj znajomego</button>
+        <button class="btn secondary" onclick="scrollToId('secInbox')"><span class="bi">${ICON.bell}</span>Powiadomienia${inbox ? `<span class="dot-badge">${inbox}</span>` : ""}</button>
+      </div>
+    </section>
+
+    <div class="section-title" id="secInbox">Powiadomienia</div>
+    <div class="card inbox">${inboxHtml()}</div>
+
+    <div class="section-title" id="secOwn">Twoje konta</div>
+    <div class="acc-list">${own.map((a) => accRow(a, "owner")).join("") || `<div class="inbox-empty">Nie masz jeszcze konta.</div>`}</div>
+    ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
+    ${own.length ? `<div class="sub-h" style="margin:14px 4px 6px">Obserwujący i edytorzy</div>${own.map(ownAccountBox).join("")}` : ""}
+
+    <div class="section-title" id="secFollowing">Obserwowane i edytowane</div>
+    ${editing.length + following.length ? `<div class="acc-list">${editing.map((a) => accRow(a, "editor")).join("")}${following.map((a) => accRow(a, "follower")).join("")}</div>
+      <div class="card" style="margin-top:8px">${[...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])].map(([a, r]) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)})</span></span><span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>`
+      : `<div class="card"><p>Nie obserwujesz jeszcze żadnych kont. Kliknij <b>Dodaj znajomego</b>, żeby kogoś znaleźć.</p></div>`}
+    ${m.requested.length ? `<div class="sub-h" style="margin:14px 4px 6px">Wysłane prośby</div><div class="card">${m.requested.map((a) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}) czeka na zgodę</span></span><span class="pbtns"><button class="mini-btn" onclick="accAction('cancelRequest', { id: '${esc(a.id)}' })">Anuluj</button></span></div>`).join("")}</div>` : ""}
+
     <div class="section-title">Linie i przystanki</div>
     <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
-      <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie. Linie, które znikną lub zmienią trasę, trafią do archiwum razem z Twoimi zapisami.</p>
+      <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie.</p>
       <button class="btn block" onclick="updateData()">${d ? "Aktualizuj dane" : "Pobierz linie"}</button></div>
-    <div class="section-title">Konto</div>
-    <button class="line-card" onclick="location.hash='#/konta'">
-      <span class="avatar">${esc((auth.username || "?").slice(0, 1).toUpperCase())}</span>
-      <span class="line-info"><b>${esc(auth.username)}</b><span class="line-note" style="margin-top:2px">Aktywne konto: ${esc(active ? active.name : "brak")}${active && active.role !== "owner" ? ` (${ROLE_NAME[active.role]})` : ""}</span>
-      <span class="line-note" id="syncStatus">${syncStatusText()}</span></span>
-      <span class="line-count">${pendingCount() ? `<span class="dot-badge">${pendingCount()}</span>` : "›"}</span></button>
+
     <div class="section-title">Kopia zapasowa</div>
-    <div class="card"><p>Zapisy aktywnego konta są przechowywane na serwerze i na tym urządzeniu. Kopia w pliku to dodatkowe zabezpieczenie. Import dodaje zapisy z kopii do aktywnego konta, niczego nie usuwa.</p>
+    <div class="card"><p>Import dodaje zapisy z kopii do aktywnego konta, niczego nie usuwa.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.4</p>
+
+    <div class="section-title">Bezpieczeństwo</div>
+    <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
+      <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.5</p>
   </main>` + nav("data");
+}
+function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
+function openAccountPicker() {
+  const all = [...(meInfo ? meInfo.accounts.map((a) => [a, "owner"]) : []), ...(meInfo ? meInfo.editing.map((a) => [a, "editor"]) : []), ...(meInfo ? meInfo.following.filter((f) => f.role === "follower").map((a) => [a, "follower"]) : [])];
+  modal(`<h2>Wybierz aktywne konto</h2><div class="acc-list">${all.map(([a, r]) => accRow(a, r)).join("")}</div>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Zamknij</button></div>`);
+}
+function addFriend() {
+  const o = modal(`<h2>Dodaj znajomego</h2><p class="muted">Wpisz nazwę użytkownika (wystarczy jej początek). Zobaczysz jego konta i wyślesz prośbę o obserwowanie.</p>
+    <div style="display:flex; gap:8px"><input id="fq" class="search" style="margin:0" placeholder="Nazwa użytkownika" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(ui.friendQuery || "")}"><button class="btn" id="fGo">Szukaj</button></div>
+    <div id="fRes" class="friend-res"></div>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Zamknij</button></div>`);
+  const go = async () => {
+    ui.friendQuery = o.querySelector("#fq").value.trim();
+    if (!ui.friendQuery) return;
+    const box = o.querySelector("#fRes");
+    box.innerHTML = `<div class="spinner"></div>`;
+    try {
+      const [users, accs] = await Promise.all([api("searchUsers", { q: ui.friendQuery }), api("search", { q: ui.friendQuery })]);
+      box.innerHTML = friendResultsHtml(users.results, accs.results);
+    } catch (e) { box.innerHTML = `<p class="auth-err">${esc(e.message)}</p>`; }
+  };
+  o.querySelector("#fGo").onclick = go;
+  o.querySelector("#fq").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  setTimeout(() => o.querySelector("#fq").focus(), 50);
+  if (ui.friendQuery) go();
+}
+function friendStatusBtn(a) {
+  return a.status === "mine" ? `<span class="tag">Twoje</span>`
+    : a.status === "following" ? `<span class="tag">obserwujesz</span>`
+    : a.status === "requested" ? `<button class="mini-btn" onclick="friendAction('cancelRequest','${esc(a.id)}')">Anuluj prośbę</button>`
+    : `<button class="mini-btn ok" onclick="friendAction('requestFollow','${esc(a.id)}')">Obserwuj</button>`;
+}
+function friendResultsHtml(users, accs) {
+  const shown = new Set();
+  let html = users.map((u) => {
+    u.accounts.forEach((a) => shown.add(a.id));
+    const open = u.accounts.filter((a) => a.status === "none");
+    return `<div class="friend"><div class="friend-h"><span class="avatar small">${esc(u.username.slice(0, 1).toUpperCase())}</span><b>${esc(u.username)}</b>${u.me ? `<span class="tag">to Ty</span>` : ""}
+        ${open.length > 1 ? `<button class="mini-btn ok" style="margin-left:auto" onclick="friendFollowAll('${open.map((a) => a.id).join(",")}')">Obserwuj wszystkie</button>` : ""}</div>
+      ${u.accounts.length ? u.accounts.map((a) => `<div class="person"><span class="pname">${esc(a.name)}</span><span class="pbtns">${friendStatusBtn(a)}</span></div>`).join("") : `<p class="muted" style="font-size:13px">Ten użytkownik nie ma jeszcze kont.</p>`}</div>`;
+  }).join("");
+  const extra = accs.filter((a) => !shown.has(a.id));
+  if (extra.length) html += `<div class="sub-h">Konta o pasującej nazwie</div>` + extra.map((a) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)})</span></span><span class="pbtns">${friendStatusBtn(a)}</span></div>`).join("");
+  return html || `<p class="muted">Nie znaleziono nikogo o takiej nazwie.</p>`;
+}
+async function friendAction(action, id) {
+  await accAction(action, { id }, action === "requestFollow" ? "Prośba wysłana. Właściciel musi ją zaakceptować." : null);
+  addFriend();
+}
+async function friendFollowAll(ids) {
+  for (const id of ids.split(",")) { try { await api("requestFollow", { id }); } catch (e) {} }
+  await refreshMe(true); showToast("Prośby wysłane."); addFriend();
 }
 
 // ================= Akcje =================
@@ -958,7 +1107,28 @@ function loadLeaflet() {
 const mapSel = () => (ui.mapLines || []).filter((id) => state.dataset && state.dataset.lines[id]);
 const MAP_PALETTE = ["#c8102e", "#1d4478", "#e07b00", "#7b2cbf", "#0096c7", "#d63384", "#8a5a2b", "#15171c"];
 // każda linia dostaje kolor przy dodaniu i zachowuje go: najpierw własny kolor linii, a gdy zajęty, kolejny wolny
-function mapColor(id) { return (ui.mapColors || {})[id] || lineColor(state.dataset.lines[id]); }
+const CUSTOM_COLORS_KEY = "notes-mpk-line-colors";
+let customColors = (() => { try { return JSON.parse(localStorage.getItem(CUSTOM_COLORS_KEY)) || {}; } catch (e) { return {}; } })();
+function mapColor(id) { return customColors[id] || (ui.mapColors || {})[id] || lineColor(state.dataset.lines[id]); }
+const COLOR_SWATCHES = ["#c8102e", "#e4572e", "#e07b00", "#f2a900", "#b5179e", "#d63384", "#7b2cbf", "#5a4fcf", "#1d4478", "#0077b6", "#0096c7", "#00a6a6", "#8a5a2b", "#6c757d", "#15171c", "#ff6f91"];
+function pickLineColor(id) {
+  const l = state.dataset.lines[id], cur = mapColor(id);
+  const o = modal(`<h2>Kolor linii <span class="badge mini ${cls(l)}" style="background:${cur}; vertical-align:middle">${esc(l.number)}</span></h2>
+    <p class="muted">Wybierz kolor trasy na mapie. Zielony jest zarezerwowany dla przejechanych odcinków.</p>
+    <div class="swatches">${COLOR_SWATCHES.map((c) => `<button class="sw ${c === cur ? "on" : ""}" style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join("")}</div>
+    <label class="custom-color">Własny kolor <input type="color" id="ccIn" value="${cur}"></label>
+    <div class="actions"><button class="btn secondary" id="ccReset">Domyślny</button><button class="btn" onclick="closeModal()">Gotowe</button></div>`);
+  const apply = (c) => {
+    if (c) customColors[id] = c; else delete customColors[id];
+    try { localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(customColors)); } catch (e) {}
+    o.querySelectorAll(".sw").forEach((b) => b.classList.toggle("on", b.dataset.c === c));
+    o.querySelector("h2 .badge").style.background = mapColor(id);
+    drawLines(null);
+  };
+  o.querySelectorAll(".sw").forEach((b) => (b.onclick = () => apply(b.dataset.c)));
+  o.querySelector("#ccIn").oninput = (e) => apply(e.target.value);
+  o.querySelector("#ccReset").onclick = () => apply(null);
+}
 function addMapLine(id) {
   ui.mapLines = mapSel();
   if (ui.mapLines.includes(id)) return;
@@ -1168,6 +1338,7 @@ function renderMapPanel() {
     const l = state.dataset.lines[id], p = progress(l), rev = isRev(id);
     return `<div class="mp-card"><span class="mp-bar" style="background:${mapColor(id)}"></span>
       <span class="badge ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>
+      <button class="brush-btn" onclick="pickLineColor('${esc(id)}')" aria-label="Zmień kolor linii" title="Zmień kolor">${ICON.brush}</button>
       <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}</span></span>
       <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
       <button class="rev-mini" onclick="removeMapLine('${esc(id)}')" aria-label="Usuń z mapy">×</button></span></div>`;
@@ -1468,6 +1639,7 @@ function accRow(a, role) {
 async function pickAccount(id) {
   const a = allAccessible().find((x) => x.id === id);
   if (!a) return;
+  closeModal();
   await activate(a);
   showToast(`Aktywne konto: ${a.name}`);
 }
@@ -1491,44 +1663,6 @@ function ownAccountBox(a) {
         : `<p class="muted" style="font-size:13px">Nikt jeszcze nie obserwuje tego konta. Inni znajdą je w wyszukiwarce po nazwie.</p>`}
       <button class="linkbtn" onclick="deleteAccount('${id}')">Usuń to konto</button>
     </div></details>`;
-}
-function viewAccounts() {
-  if (!meInfo) { refreshMe(); return header("Konta", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
-  const own = meInfo.accounts, editing = meInfo.editing, following = meInfo.following.filter((f) => f.role === "follower");
-  const results = ui.accResults;
-  const statusBtn = (r) => r.status === "mine" ? `<span class="tag">Twoje</span>`
-    : r.status === "following" ? `<span class="tag">obserwujesz</span>`
-    : r.status === "requested" ? `<button class="mini-btn" onclick="accSearchAction('cancelRequest','${esc(r.id)}')">Anuluj prośbę</button>`
-    : `<button class="mini-btn ok" onclick="accSearchAction('requestFollow','${esc(r.id)}')">Obserwuj</button>`;
-  return header("Konta", { back: true }) + `<main>
-    <div class="card me-card"><span class="avatar">${esc(meInfo.user.username.slice(0, 1).toUpperCase())}</span>
-      <span class="line-info"><b>${esc(meInfo.user.username)}</b><span class="line-note" id="syncStatus" style="margin-top:2px">${syncStatusText() || "Zalogowano"}</span></span>
-      <button class="mini-btn" onclick="logout()">Wyloguj</button></div>
-
-    ${meInfo.invites.length ? `<div class="section-title">Zaproszenia do edycji</div><div class="card">${meInfo.invites.map((a) => `<div class="person"><span class="avatar small owner">${esc(a.name.slice(0, 1).toUpperCase())}</span><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)})</span></span><span class="pbtns"><button class="mini-btn ok" onclick="accAction('acceptInvite', { id: '${esc(a.id)}' }, 'Możesz teraz edytować to konto.')">Przyjmij</button><button class="mini-btn" onclick="accAction('declineInvite', { id: '${esc(a.id)}' })">Odrzuć</button></span></div>`).join("")}</div>` : ""}
-
-    <div class="section-title">Wybierz aktywne konto</div>
-    <div class="acc-list">
-      ${own.map((a) => accRow(a, "owner")).join("")}
-      ${editing.map((a) => accRow(a, "editor")).join("")}
-      ${following.map((a) => accRow(a, "follower")).join("")}
-    </div>
-    ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
-
-    <div class="section-title">Znajdź i obserwuj</div>
-    <div class="card"><input class="search" id="accq" type="search" placeholder="Nazwa konta (początek nazwy)" value="${esc(ui.accQuery || "")}" onkeydown="if(event.key==='Enter') searchAccounts()" autocomplete="off" style="margin-bottom:8px">
-      <button class="btn block" onclick="searchAccounts()">Szukaj</button>
-      ${results ? (results.length ? results.map((r) => `<div class="person"><span class="avatar small">${esc(r.name.slice(0, 1).toUpperCase())}</span><span class="pname"><b>${esc(r.name)}</b> <span class="muted">(${esc(r.ownerName)})</span></span><span class="pbtns">${statusBtn(r)}</span></div>`).join("") : `<p class="muted" style="margin-top:10px">Nie znaleziono kont o takiej nazwie.</p>`) : ""}
-      ${meInfo.requested.length ? `<div class="sub-h">Wysłane prośby</div>${meInfo.requested.map((a) => `<div class="person"><span class="avatar small">${esc(a.name.slice(0, 1).toUpperCase())}</span><span class="pname">${esc(a.name)} <span class="muted">czeka na zgodę</span></span><span class="pbtns"><button class="mini-btn" onclick="accAction('cancelRequest', { id: '${esc(a.id)}' })">Anuluj</button></span></div>`).join("")}` : ""}
-    </div>
-
-    ${own.length ? `<div class="section-title">Twoje konta: obserwujący i edytorzy</div>${own.map(ownAccountBox).join("")}` : ""}
-
-    ${editing.length + following.length ? `<div class="section-title">Cudze konta</div><div class="card">${[...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])].map(([a, r]) => `<div class="person"><span class="avatar small ${r}">${r === "follower" ? "👁" : "✎"}</span><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}, ${ROLE_NAME[r]})</span></span><span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>` : ""}
-
-    <div class="section-title">Bezpieczeństwo</div>
-    <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div></div>
-  </main>` + nav("data");
 }
 async function searchAccounts() {
   ui.accQuery = val("accq");
@@ -1642,7 +1776,7 @@ function render() {
   else if (h === "#/archiwum") html = viewArchive();
   else if (h === "#/mapa") html = viewMap();
   else if (h === "#/dane") html = viewData();
-  else if (h === "#/konta") html = viewAccounts();
+  else if (h === "#/konta") html = viewData();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
   document.body.classList.toggle("on-map", h === "#/mapa");
@@ -1660,7 +1794,7 @@ window.addEventListener("hashchange", () => {
   lastHash = location.hash;
   const focusing = !!ui.focusStop;
   render();
-  if (location.hash === "#/konta") refreshMe();
+  if (location.hash === "#/konta" || location.hash === "#/dane") refreshMe();
   if (!focusing) window.scrollTo(0, isList(location.hash) ? (ui.listYs || {})[location.hash || "#/"] || 0 : 0);
 });
 if (location.hash.startsWith("#/sync/")) history.replaceState(null, "", location.pathname + "#/");
