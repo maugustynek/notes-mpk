@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notes MPK</title>
+<meta name="theme-color" content="#0d2443">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notes MPK">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --navy: #14325c;
+    --navy-2: #1d4478;
+    --bg: #f3f1ec;
+    --card: #ffffff;
+    --ink: #1b1f27;
+    --muted: #6b7280;
+    --line: #e4e1da;
+    --tram: #c8102e;
+    --bus: #1d4478;
+    --done: #1f8a4c;
+    --done-bg: #e8f5ed;
+    --accent: #f2a900;
+    --radius: 14px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --nav-h: 56px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    overflow-wrap: break-word;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.4;
+  }
+  button { font: inherit; color: inherit; }
+
+  header.top {
+    background: var(--navy); color: #fff;
+    padding: 12px 16px 0;
+  }
+  .top-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-bottom: 12px; }
+  .top-row h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: .2px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .back { background: rgba(255,255,255,.12); border: 0; color: #fff; width: 38px; height: 38px; border-radius: 10px; font-size: 20px; cursor: pointer; flex: none; }
+
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    flex: 1; background: transparent; border: 0; color: rgba(255,255,255,.7);
+    padding: 10px 0 12px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-bottom: 3px solid transparent;
+  }
+  .tab.active { color: #fff; border-bottom-color: var(--accent); }
+  .tab .count { font-weight: 500; opacity: .75; font-size: 13px; margin-left: 4px; }
+
+  main { padding: 12px 12px calc(24px + var(--safe-b)); max-width: 720px; margin: 0 auto; }
+
+  .search {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); font-size: 16px; margin-bottom: 12px; outline: none;
+  }
+  .search:focus { border-color: var(--navy-2); }
+
+  .line-card {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px; margin-bottom: 8px; cursor: pointer;
+  }
+  .badge {
+    flex: none; min-width: 52px; height: 44px; padding: 0 8px; border-radius: 10px;
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 19px;
+  }
+  .badge.tram { background: var(--tram); }
+  .badge.bus { background: var(--bus); }
+  .badge.full { box-shadow: 0 0 0 3px var(--done-bg), 0 0 0 5px var(--done); }
+  .line-info { flex: 1; min-width: 0; }
+  .line-route { display: block; font-size: 14px; color: var(--muted); line-height: 1.3; }
+  .line-route b { color: var(--ink); font-weight: 600; }
+  .bar { height: 6px; background: #ece9e2; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; background: var(--done); border-radius: 99px; }
+  .install { position: relative; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 12px 34px 12px 12px; margin-bottom: 12px; }
+  .install-ico img { width: 44px; height: 44px; border-radius: 10px; display: block; }
+  .install-txt { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+  .install-txt b { display: block; color: var(--ink); font-size: 15px; }
+  .install-btn { padding: 9px 12px; font-size: 14px; flex: none; }
+  .install-x { position: absolute; top: 2px; right: 4px; background: none; border: 0; font-size: 22px; color: var(--muted); cursor: pointer; padding: 4px 8px; line-height: 1; }
+  .steps { padding-left: 20px; margin: 8px 0; font-size: 15px; }
+  .steps li { margin-bottom: 8px; }
+  .kbd { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: #f6f4ef; }
+  .terms { display: block; }
+  .term { display: flex; align-items: baseline; gap: 7px; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+  .term + .term { margin-top: 2px; }
+  .term .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--muted); transform: translateY(-1px); }
+  .term .dot.end { background: var(--muted); }
+  .head-row { display: flex; align-items: flex-start; gap: 10px; }
+  .head-row .terms { flex: 1; min-width: 0; }
+  .head-row .term { font-size: 15px; }
+  .rev-btn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #f1efe9; border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; font-size: 11px; font-weight: 600; color: var(--navy); cursor: pointer; }
+  .rev-btn svg { width: 20px; height: 20px; }
+  .rev-btn.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .stop.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0%, 30% { background: #fff3cf; } 100% { background: transparent; } }
+  .stop-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .stop-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 11px 14px; cursor: pointer; }
+  .stop-row:last-child { border-bottom: 0; }
+  .sr-main { flex: 1; min-width: 0; }
+  .sr-name { display: block; font-weight: 600; }
+  .sr-sub { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tdot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .tdot.tram { background: var(--tram); }
+  .tdot.bus { background: var(--bus); margin-right: 2px; }
+  .tdot.tram + .tdot.bus { margin-left: 0; }
+  .sr-done { flex: none; font-size: 12px; font-weight: 700; color: var(--done); background: var(--done-bg); border-radius: 99px; padding: 3px 8px; }
+  .sc-state { flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.3; color: var(--done); text-align: right; font-variant-numeric: tabular-nums; }
+  .check-mini { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #b9b4aa; display: grid; place-items: center; order: 2; }
+  .sc-state.on .check-mini { background: var(--done); border-color: var(--done); }
+  .sc-state.on .check-mini::after { content: ""; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+  .card-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .rev-mini { width: 32px; height: 28px; display: grid; place-items: center; background: #f1efe9; border: 1px solid var(--line); border-radius: 8px; color: var(--navy); cursor: pointer; padding: 0; }
+  .rev-mini svg { width: 16px; height: 16px; }
+  .rev-mini.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; gap: 6px; margin-bottom: 10px; }
+  .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .chip span { font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip.active span { color: rgba(255,255,255,.75); }
+  .sortbar { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); margin: 0 2px 4px; }
+  .sortbar button { background: none; border: 0; padding: 6px 8px; border-radius: 8px; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .sortbar button.active { color: var(--navy); font-weight: 700; background: #e6e9f0; }
+  .line-count { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 40px; white-space: nowrap; }
+  .line-count.full { color: var(--done); font-weight: 700; }
+
+  .detail-head { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .detail-head .terminals { font-size: 15px; }
+  .detail-head .meta { gap: 8px; font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+
+  .stops { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .stop {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: none; border: 0; border-bottom: 1px solid var(--line);
+    padding: 12px 14px; cursor: pointer; min-height: 56px; position: relative;
+  }
+  .stop:last-child { border-bottom: 0; }
+  .stop .rail { position: absolute; left: 25px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+  .stop:first-child .rail { top: 50%; }
+  .stop:last-child .rail { bottom: 50%; }
+  .check {
+    position: relative; z-index: 1; flex: none; width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid #b9b4aa; background: #fff; display: grid; place-items: center;
+  }
+  .stop.on .check { background: var(--done); border-color: var(--done); }
+  .stop.on .check::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+  .stop-name { flex: 1; }
+  .stop.on .stop-name { font-weight: 600; }
+  .stop-date { font-size: 12px; line-height: 1.3; color: var(--done); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; flex: none; }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+  .empty h2 { color: var(--ink); font-size: 20px; margin: 0 0 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--navy); color: #fff; border: 0; border-radius: 12px;
+    padding: 13px 18px; font-weight: 600; cursor: pointer; font-size: 16px;
+  }
+  .btn.secondary { background: var(--card); color: var(--navy); border: 1px solid var(--line); }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .5; }
+
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 700; margin: 20px 4px 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .card p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  /* statystyki */
+  .hero { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 18px; display: flex; align-items: center; gap: 18px; }
+  .ring { flex: none; width: 96px; height: 96px; }
+  .hero .big { font-size: 30px; font-weight: 800; line-height: 1; }
+  .hero .sub { opacity: .8; font-size: 14px; margin-top: 6px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .tile .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tile .k { font-size: 13px; color: var(--muted); }
+  .typerow { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+  .typerow .lbl { width: 88px; font-weight: 600; font-size: 14px; }
+  .typerow .bar { flex: 1; margin: 0; height: 10px; }
+  .typerow .num { font-size: 13px; color: var(--muted); min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; }
+  .typerow.tram .bar > i { background: var(--tram); }
+  .typerow.bus .bar > i { background: var(--bus); }
+  .typedetail { font-size: 13px; color: var(--muted); margin: -4px 0 4px 98px; }
+  .months { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding-top: 8px; }
+  .months .m { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+  .months .m i { display: block; width: 100%; max-width: 34px; background: var(--navy-2); border-radius: 6px 6px 2px 2px; min-height: 2px; }
+  .months .m span { font-size: 11px; color: var(--muted); }
+  .months .m b { font-size: 11px; font-weight: 600; }
+  .rowlist .r { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .rowlist .r:last-child { border-bottom: 0; }
+  .rowlist .mini { min-width: 40px; height: 28px; font-size: 14px; border-radius: 7px; }
+  .rowlist .r .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rowlist .r .d { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rowlist button.r { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; padding: 8px 0; }
+
+  /* archiwum */
+  details.arch { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 8px; overflow: hidden; }
+  details.arch summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; }
+  details.arch summary::-webkit-details-marker { display: none; }
+  details.arch .inner { border-top: 1px solid var(--line); padding: 4px 14px; }
+  .badge.archived { filter: grayscale(.85); opacity: .75; }
+
+  /* górne menu, przypięte przy przewijaniu */
+  nav.topnav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    height: calc(var(--nav-h) + var(--safe-t));
+    background: #0d2443; display: flex;
+    padding: var(--safe-t) 2px 0;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  }
+  #app { padding-top: calc(var(--nav-h) + var(--safe-t)); }
+  nav.topnav a {
+    flex: 1 1 0; min-width: 0; text-decoration: none; color: rgba(255,255,255,.62);
+    font-size: 10.5px; font-weight: 600; letter-spacing: -.1px; line-height: 13px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 1px;
+    border-bottom: 3px solid transparent;
+  }
+  nav.topnav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav.topnav a svg { width: 22px; height: 22px; }
+  nav.topnav a.active { color: #fff; border-bottom-color: var(--accent); }
+
+  /* toast i modal */
+  .toast {
+    position: fixed; left: 12px; right: 12px; bottom: calc(16px + var(--safe-b)); z-index: 30;
+    max-width: 520px; margin: 0 auto; background: #20242c; color: #fff; border-radius: 12px;
+    padding: 12px 14px; display: flex; align-items: center; gap: 12px; font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  }
+  .toast span { flex: 1; }
+  .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px 6px; }
+  .overlay { position: fixed; inset: 0; background: rgba(15,20,30,.55); z-index: 40; display: grid; place-items: center; padding: 20px; }
+  .modal { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 440px; max-height: 85vh; overflow: auto; }
+  .modal h2 { margin: 0 0 12px; font-size: 19px; }
+  .modal ul { padding-left: 20px; margin: 6px 0 12px; font-size: 14px; }
+  .modal .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal .actions .btn { flex: 1; }
+  .spinner { width: 36px; height: 36px; border: 4px solid #dcd8cf; border-top-color: var(--navy); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 8px auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .muted { color: var(--muted); font-size: 14px; }
+  @media (max-width: 380px) {
+    nav.topnav a { font-size: 9.5px; letter-spacing: -.25px; }
+    nav.topnav a svg { width: 20px; height: 20px; }
+    .install { gap: 10px; padding: 10px 30px 10px 10px; }
+    .install-ico img { width: 36px; height: 36px; }
+    .install-txt span { display: none; }
+    .typedetail { margin-left: 0; }
+    .typerow .lbl { width: 76px; }
+    .typerow .num { min-width: 0; }
+    .chip { font-size: 13px; padding: 8px 4px; }
+    .tile .v { font-size: 22px; }
+  }
+  @media (max-width: 340px) { nav.topnav a { font-size: 8.8px; letter-spacing: -.3px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+"use strict";
+// ================= Stan i zapis =================
+const STORAGE_KEY = "notes-mpk-v1";
+const EMPTY = () => ({ version: 1, dataset: null, visits: {}, archive: { lines: [], stops: [] }, reversed: {} });
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return EMPTY();
+    const s = JSON.parse(raw);
+    return Object.assign(EMPTY(), s);
+  } catch (e) { return EMPTY(); }
+}
+let state = load();
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { showToast("Nie udało się zapisać danych na telefonie."); }
+}
+
+// ================= Pomocnicze =================
+const $app = document.getElementById("app");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = (iso) => new Date(iso).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+const fmtDay = (iso) => new Date(iso).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" });
+const TYPE_NAME = { tram: "Tramwaje", bus: "Autobusy" };
+const TYPE_ONE = { tram: "tramwaj", bus: "autobus" };
+const lineList = (type) => state.dataset ? Object.values(state.dataset.lines).filter((l) => !type || l.type === type) : [];
+const visitsOf = (id) => state.visits[id] || {};
+function progress(line) {
+  const v = visitsOf(line.id);
+  const done = line.stops.filter((s) => v[s]).length;
+  return { done, total: line.stops.length, pct: line.stops.length ? done / line.stops.length : 0 };
+}
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+
+let ui = { tab: "tram", query: "", rFilter: "all", rSort: "number", stopQuery: "", focusStop: null }; // domyślnie Tramwaje przy każdym uruchomieniu
+
+// ================= Ikony =================
+const ICON = {
+  lines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2 -4M15 21l2 -4"/><circle cx="9" cy="14" r=".6" fill="currentColor"/><circle cx="15" cy="14" r=".6" fill="currentColor"/></svg>',
+  stops: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  ridden: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>',
+  data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+};
+
+let activeNav = "lines";
+function nav(active) { activeNav = active; return ""; } // menu dokleja render() na samej górze
+function navHtml(active) {
+  const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}<span>${label}</span></a>`;
+  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/archiwum", "archive", "Archiwum")}${item("#/dane", "data", "Dane")}</nav>`;
+}
+function header(title, opts = {}) {
+  return `<header class="top"><div class="top-row">${opts.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Wstecz">‹</button>` : ""}<h1>${title}</h1></div>${opts.extra || ""}</header>`;
+}
+
+// ================= Widoki =================
+function viewLines() {
+  const counts = { tram: lineList("tram").length, bus: lineList("bus").length };
+  const tabs = `<div class="tabs">${["tram", "bus"].map((t) => `<button class="tab ${ui.tab === t ? "active" : ""}" onclick="setTab('${t}')">${TYPE_NAME[t]}${state.dataset ? `<span class="count">${counts[t]}</span>` : ""}</button>`).join("")}</div>`;
+  let body;
+  if (!state.dataset) {
+    body = `<div class="empty"><h2>Brak danych o liniach</h2><p>Pobierz aktualną listę linii i przystanków z otwartych danych ZTP Kraków.</p><button class="btn" onclick="updateData()">Pobierz linie</button></div>`;
+  } else {
+    const q = norm(ui.query.trim());
+    let lines = lineList(ui.tab);
+    if (q) lines = lines.filter((l) => norm(l.number).startsWith(q) || l.stops.some((s) => norm(s).includes(q)));
+    body = `<input class="search" type="search" placeholder="Szukaj numeru linii lub przystanku" value="${esc(ui.query)}" oninput="onSearch(this.value)" autocomplete="off">
+      <div id="lineList">${lines.length ? lines.map((l) => lineCard(l)).join("") : `<div class="empty">Nic nie znaleziono.</div>`}</div>`;
+  }
+  return header("Notes MPK", { extra: tabs }) + `<main>${installBanner()}${body}</main>` + nav("lines");
+}
+function lastVisit(id) {
+  const v = Object.values(visitsOf(id));
+  return v.length ? v.reduce((a, b) => (a > b ? a : b)) : null;
+}
+function terminals(from, to) {
+  return `<span class="terms"><span class="term"><i class="dot"></i>${esc(from)}</span><span class="term"><i class="dot end"></i>${esc(to)}</span></span>`;
+}
+const isRev = (id) => !!(state.reversed && state.reversed[id]);
+function lineCard(l, note, right) {
+  const p = progress(l);
+  const full = p.total && p.done === p.total;
+  const rev = isRev(l.id);
+  const side = right !== undefined ? right
+    : `<span class="card-side"><span class="line-count ${full ? "full" : ""}">${p.done}/${p.total}</span>
+       <button class="rev-mini ${rev ? "on" : ""}" onclick="reverseFromCard(event, '${esc(l.id)}')" aria-label="Odwróć kolejność">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></span>`;
+  return `<div class="line-card" role="link" tabindex="0" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'">
+    <span class="badge ${l.type} ${full ? "full" : ""}">${esc(l.number)}</span>
+    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}
+      <span class="bar" style="display:block"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></span>${note ? `<span class="line-note">${note}</span>` : ""}</span>
+    ${side}</div>`;
+}
+function reverseFromCard(ev, id) {
+  ev.stopPropagation();
+  state.reversed ||= {};
+  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  save();
+  const y = window.scrollY;
+  const box = document.getElementById("lineList");
+  if (box && isList(location.hash)) onSearch(ui.query, true); else render();
+  window.scrollTo(0, y);
+}
+
+function viewLine(id) {
+  const l = state.dataset && state.dataset.lines[id];
+  if (!l) return header("Linia", { back: true }) + `<main><div class="empty">Tej linii nie ma w aktualnych danych.</div></main>` + nav("lines");
+  const v = visitsOf(id);
+  const p = progress(l);
+  const rev = !!(state.reversed && state.reversed[id]);
+  let order = l.stops.map((s, i) => [s, i]);
+  if (rev) order.reverse();
+  const stops = order.map(([s, i]) => {
+    const on = !!v[s];
+    return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
+      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}</span>
+      ${on ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
+  }).join("");
+  const first = order[0][0], last = order[order.length - 1][0];
+  return header(`${l.type === "tram" ? "Tramwaj" : "Autobus"} ${esc(l.number)}`, { back: true }) + `<main>
+    <div class="detail-head"><div class="head-row">${terminals(first, last)}
+      <button class="rev-btn ${rev ? "on" : ""}" onclick="reverseLine('${esc(id)}')" aria-label="Odwróć kolejność">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><span>Odwróć</span></button></div>
+      <div class="bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
+      <div class="meta"><span>Zaliczone ${p.done} z ${p.total}</span><span>${Math.round(p.pct * 100)}%</span></div></div>
+    <div class="stops">${stops}</div></main>` + nav("lines");
+}
+function reverseLine(id) {
+  state.reversed ||= {};
+  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  save(); render();
+}
+
+// ================= Przystanki =================
+let stopIndexCache = null;
+function stopIndex() {
+  const key = state.dataset ? state.dataset.fetchedAt : null;
+  if (stopIndexCache && stopIndexCache.key === key) return stopIndexCache.map;
+  const map = new Map();
+  for (const l of lineList()) for (const st of l.stops) {
+    if (!map.has(st)) map.set(st, []);
+    if (!map.get(st).includes(l)) map.get(st).push(l);
+  }
+  stopIndexCache = { key, map };
+  return map;
+}
+function stopRows(q) {
+  const idx = stopIndex();
+  let names = [...idx.keys()];
+  if (q) names = names.filter((n) => norm(n).includes(q));
+  names.sort((a, b) => a.localeCompare(b, "pl"));
+  if (!names.length) return `<div class="empty">Nic nie znaleziono.</div>`;
+  return names.map((n) => {
+    const ls = idx.get(n);
+    const done = ls.filter((l) => visitsOf(l.id)[n]).length;
+    const types = ["tram", "bus"].filter((t) => ls.some((l) => l.type === t));
+    return `<button class="stop-row" onclick="openStop(this.dataset.n)" data-n="${esc(n)}">
+      <span class="sr-main"><span class="sr-name">${esc(n)}</span><span class="sr-sub">${types.map((t) => `<i class="tdot ${t}"></i>`).join("")}${ls.length} ${plLines(ls.length)}</span></span>
+      ${done ? `<span class="sr-done">✓ ${done}/${ls.length}</span>` : ""}</button>`;
+  }).join("");
+}
+const plLines = (n) => (n === 1 ? "linia" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "linie" : "linii");
+function openStop(n) { location.hash = "#/przystanek/" + encodeURIComponent(n); }
+function viewStops() {
+  if (!state.dataset) return header("Przystanki") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("stops");
+  const total = stopIndex().size;
+  return header("Przystanki") + `<main>
+    <input class="search" type="search" placeholder="Szukaj przystanku (${total})" value="${esc(ui.stopQuery)}" oninput="onStopSearch(this.value)" autocomplete="off">
+    <div class="stop-list" id="stopList">${stopRows(norm(ui.stopQuery.trim()))}</div></main>` + nav("stops");
+}
+let stopTimer;
+function onStopSearch(v) {
+  ui.stopQuery = v;
+  clearTimeout(stopTimer);
+  stopTimer = setTimeout(() => { document.getElementById("stopList").innerHTML = stopRows(norm(v.trim())); }, 120);
+}
+function viewStop(name) {
+  const ls = state.dataset ? stopIndex().get(name) : null;
+  if (!ls) return header("Przystanek", { back: true }) + `<main><div class="empty">Tego przystanku nie ma w aktualnych danych.</div></main>` + nav("stops");
+  const done = ls.filter((l) => visitsOf(l.id)[name]).length;
+  const card = (l) => {
+    const at = visitsOf(l.id)[name];
+    const right = at ? `<span class="sc-state on"><span class="check-mini"></span><span>${fmtDay(at)}<br>${fmtTime(at)}</span></span>`
+                     : `<span class="sc-state"><span class="check-mini"></span></span>`;
+    return lineCard(l, null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
+  };
+  const body = ["tram", "bus"].map((t) => {
+    const items = ls.filter((l) => l.type === t);
+    return items.length ? `<div class="section-title">${TYPE_NAME[t]} · ${items.length}</div>${items.map(card).join("")}` : "";
+  }).join("");
+  return header(esc(name), { back: true }) + `<main>
+    <div class="detail-head"><div class="meta" style="margin-top:0"><span>Zaliczony na <b>${done}</b> z ${ls.length} ${plLines(ls.length)}</span><span>${ls.length ? Math.round((done / ls.length) * 100) : 0}%</span></div>
+      <div class="bar"><i style="width:${ls.length ? ((done / ls.length) * 100).toFixed(1) : 0}%"></i></div></div>
+    ${body}<p class="muted" style="text-align:center">Kliknij linię, aby otworzyć ją na tym przystanku.</p></main>` + nav("stops");
+}
+
+function viewRidden() {
+  if (!state.dataset) return header("Przejechane") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("ridden");
+  const all = lineList().map((l) => ({ l, p: progress(l), last: lastVisit(l.id) })).filter((x) => x.p.done);
+  const isFull = (x) => x.p.done === x.p.total;
+  const counts = { all: all.length, full: all.filter(isFull).length, part: all.filter((x) => !isFull(x)).length };
+  let list = ui.rFilter === "full" ? all.filter(isFull) : ui.rFilter === "part" ? all.filter((x) => !isFull(x)) : all;
+  if (ui.rSort === "recent") list.sort((a, b) => (a.last < b.last ? 1 : -1));
+  const chip = (key, label, n) => `<button class="chip ${ui.rFilter === key ? "active" : ""}" onclick="setRidden('rFilter','${key}')">${label} <span>${n}</span></button>`;
+  const sortBtn = (key, label) => `<button class="${ui.rSort === key ? "active" : ""}" onclick="setRidden('rSort','${key}')">${label}</button>`;
+  const card = (x) => lineCard(x.l, `ostatnio ${fmtDate(x.last)}`);
+  let body;
+  if (!all.length) {
+    body = `<div class="empty"><h2>Jeszcze nic nie przejechałeś</h2><p>Linia pojawi się tutaj, gdy zaliczysz na niej pierwszy przystanek.</p></div>`;
+  } else if (!list.length) {
+    body = `<div class="empty">${ui.rFilter === "full" ? "Żadna linia nie jest jeszcze zaliczona w całości." : "Brak linii w trakcie zaliczania."}</div>`;
+  } else {
+    body = ["tram", "bus"].map((t) => {
+      const items = list.filter((x) => x.l.type === t);
+      return items.length ? `<div class="section-title">${TYPE_NAME[t]} · ${items.length}</div>${items.map(card).join("")}` : "";
+    }).join("");
+  }
+  return header("Przejechane") + `<main>
+    <div class="chips">${chip("all", "Wszystkie", counts.all)}${chip("full", "W całości", counts.full)}${chip("part", "W trakcie", counts.part)}</div>
+    <div class="sortbar"><span>Sortuj:</span>${sortBtn("number", "numer")}${sortBtn("recent", "ostatnio jechane")}</div>
+    ${body}</main>` + nav("ridden");
+}
+function setRidden(k, v) { ui[k] = v; render(); }
+
+function computeStats() {
+  const per = {};
+  const all = { lines: 0, full: 0, started: 0, total: 0, done: 0 };
+  for (const t of ["tram", "bus"]) {
+    const s = { lines: 0, full: 0, started: 0, total: 0, done: 0 };
+    for (const l of lineList(t)) {
+      const p = progress(l);
+      s.lines++; s.total += p.total; s.done += p.done;
+      if (p.done) s.started++;
+      if (p.total && p.done === p.total) s.full++;
+    }
+    per[t] = s;
+    for (const k in all) all[k] += s[k];
+  }
+  const events = [];
+  for (const id in state.visits) {
+    const l = state.dataset && state.dataset.lines[id];
+    if (!l) continue;
+    for (const stop in state.visits[id]) events.push({ l, stop, at: state.visits[id][stop] });
+  }
+  events.sort((a, b) => (a.at < b.at ? 1 : -1));
+  const near = lineList().map((l) => ({ l, p: progress(l) })).filter((x) => x.p.done && x.p.done < x.p.total)
+    .sort((a, b) => b.p.pct - a.p.pct || (a.p.total - a.p.done) - (b.p.total - b.p.done)).slice(0, 5);
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString("pl-PL", { month: "short" }).replace(".", ""), n: 0 });
+  }
+  for (const e of events) {
+    const d = new Date(e.at);
+    const m = months.find((x) => x.key === `${d.getFullYear()}-${d.getMonth()}`);
+    if (m) m.n++;
+  }
+  const days = new Set(events.map((e) => fmtDay(e.at)));
+  return { per, all, events, near, months, days: days.size };
+}
+
+function viewStats() {
+  if (!state.dataset) return header("Statystyki") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("stats");
+  const s = computeStats();
+  const pct = s.all.total ? s.all.done / s.all.total : 0;
+  const R = 40, C = 2 * Math.PI * R;
+  const ring = `<svg class="ring" viewBox="0 0 96 96"><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="10"/>
+    <circle cx="48" cy="48" r="${R}" fill="none" stroke="#f2a900" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 48 48)"/>
+    <text x="48" y="54" text-anchor="middle" fill="#fff" font-size="19" font-weight="800">${(pct * 100).toFixed(pct > 0 && pct < 0.1 ? 1 : 0)}%</text></svg>`;
+  const typeRow = (t) => {
+    const x = s.per[t];
+    const p = x.total ? x.done / x.total : 0;
+    return `<div class="typerow ${t}"><span class="lbl">${TYPE_NAME[t]}</span><span class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></span><span class="num">${x.done}/${x.total}</span></div>
+      <div class="typedetail">Linie w całości: ${x.full}/${x.lines} · rozpoczęte: ${x.started}</div>`;
+  };
+  const maxM = Math.max(1, ...s.months.map((m) => m.n));
+  const months = `<div class="months">${s.months.map((m) => `<div class="m"><b>${m.n || ""}</b><i style="height:${(m.n / maxM) * 80}%"></i><span>${m.label}</span></div>`).join("")}</div>`;
+  const near = s.near.length ? s.near.map(({ l, p }) => `<button class="r" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'"><span class="badge mini ${l.type}">${esc(l.number)}</span><span class="t">${esc(l.from)} – ${esc(l.to)}</span><span class="d">brakuje ${p.total - p.done}</span></button>`).join("") : `<p>Zacznij zaliczać przystanki, a tu pojawią się linie najbliższe ukończenia.</p>`;
+  const recent = s.events.length ? s.events.slice(0, 10).map((e) => `<div class="r"><span class="badge mini ${e.l.type}">${esc(e.l.number)}</span><span class="t">${esc(e.stop)}</span><span class="d">${fmtDate(e.at)}</span></div>`).join("") : `<p>Brak zaliczonych przystanków.</p>`;
+  return header("Statystyki") + `<main>
+    <div class="hero">${ring}<div><div class="big">${s.all.done}</div><div class="sub">zaliczonych przystanków na liniach<br>z ${s.all.total} wszystkich</div></div></div>
+    <div class="tiles">
+      <div class="tile"><div class="v">${s.all.full}</div><div class="k">linii zaliczonych w całości z ${s.all.lines}</div></div>
+      <div class="tile"><div class="v">${s.all.started}</div><div class="k">linii rozpoczętych</div></div>
+      <div class="tile"><div class="v">${s.days}</div><div class="k">dni z przejazdami</div></div>
+      <div class="tile"><div class="v">${state.archive.lines.length}</div><div class="k">linii w archiwum</div></div>
+    </div>
+    <div class="section-title">Tramwaje i autobusy</div><div class="card">${typeRow("tram")}${typeRow("bus")}</div>
+    <div class="section-title">Aktywność, ostatnie 6 miesięcy</div><div class="card">${months}</div>
+    <div class="section-title">Najbliżej ukończenia</div><div class="card rowlist">${near}</div>
+    <div class="section-title">Ostatnio zaliczone</div><div class="card rowlist">${recent}</div>
+  </main>` + nav("stats");
+}
+
+function viewArchive() {
+  const A = state.archive;
+  let body = "";
+  if (!A.lines.length && !A.stops.length) {
+    body = `<div class="empty"><h2>Archiwum jest puste</h2><p>Gdy po aktualizacji danych linia zniknie albo zmieni trasę, jej stare przystanki razem z Twoimi zapisami trafią tutaj.</p></div>`;
+  } else {
+    if (A.lines.length) {
+      body += `<div class="section-title">Zarchiwizowane linie</div>` + A.lines.slice().reverse().map((a) => {
+        const done = a.stops.filter((s) => a.visits[s]).length;
+        return `<details class="arch"><summary><span class="badge archived ${a.type}">${esc(a.number)}</span>
+          <span class="line-info"><span class="line-route"><b>${esc(a.from)}</b> – <b>${esc(a.to)}</b></span><div class="muted" style="font-size:12px">${a.reason === "replaced" ? "trasa zmieniona" : "linia zlikwidowana"} · ${fmtDay(a.archivedAt)}</div></span>
+          <span class="line-count">${done}/${a.stops.length}</span></summary>
+          <div class="inner rowlist">${a.stops.map((s) => `<div class="r"><span class="t">${a.visits[s] ? "✓ " : ""}${esc(s)}</span><span class="d">${a.visits[s] ? fmtDate(a.visits[s]) : ""}</span></div>`).join("")}</div></details>`;
+      }).join("");
+    }
+    if (A.stops.length) {
+      const groups = {};
+      for (const s of A.stops) (groups[s.lineId + "|" + s.archivedAt] ||= []).push(s);
+      body += `<div class="section-title">Przystanki usunięte z tras</div>` + Object.values(groups).reverse().map((g) => {
+        const a = g[0];
+        const done = g.filter((s) => s.visitedAt).length;
+        return `<details class="arch"><summary><span class="badge archived ${a.type}">${esc(a.number)}</span>
+          <span class="line-info"><span class="line-route"><b>${g.length}</b> ${g.length === 1 ? "przystanek" : "przystanków"}</span><div class="muted" style="font-size:12px">zmiana trasy · ${fmtDay(a.archivedAt)}</div></span>
+          <span class="line-count">${done}/${g.length}</span></summary>
+          <div class="inner rowlist">${g.map((s) => `<div class="r"><span class="t">${s.visitedAt ? "✓ " : ""}${esc(s.stop)}</span><span class="d">${s.visitedAt ? fmtDate(s.visitedAt) : ""}</span></div>`).join("")}</div></details>`;
+      }).join("");
+    }
+  }
+  return header("Archiwum") + `<main>${body}</main>` + nav("archive");
+}
+
+function viewData() {
+  const d = state.dataset;
+  return header("Dane") + `<main>
+    <div class="section-title">Linie i przystanki</div>
+    <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
+      <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie. Linie, które znikną lub zmienią trasę, trafią do archiwum razem z Twoimi zapisami.</p>
+      <button class="btn block" onclick="updateData()">${d ? "Aktualizuj dane" : "Pobierz linie"}</button></div>
+    <div class="section-title">Kopia zapasowa</div>
+    <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
+      <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.8</p>
+  </main>` + nav("data");
+}
+
+// ================= Akcje =================
+function setTab(t) { ui.tab = t; ui.query = ""; render(); window.scrollTo(0, 0); }
+let searchTimer;
+function onSearch(v, now) {
+  ui.query = v;
+  clearTimeout(searchTimer);
+  const run = () => {
+    const q = norm(v.trim());
+    let lines = lineList(ui.tab);
+    if (q) lines = lines.filter((l) => norm(l.number).startsWith(q) || l.stops.some((s) => norm(s).includes(q)));
+    document.getElementById("lineList").innerHTML = lines.length ? lines.map((l) => lineCard(l)).join("") : `<div class="empty">Nic nie znaleziono.</div>`;
+  };
+  if (now) run(); else searchTimer = setTimeout(run, 120);
+}
+
+function toggleStop(id, i) {
+  const l = state.dataset.lines[id];
+  const stop = l.stops[i];
+  const v = (state.visits[id] ||= {});
+  if (v[stop]) {
+    const prev = v[stop];
+    delete v[stop];
+    save(); refreshLine(id);
+    showToast(`Odznaczono: ${stop}`, "Cofnij", () => { (state.visits[id] ||= {})[stop] = prev; save(); refreshLine(id); });
+  } else {
+    v[stop] = new Date().toISOString();
+    save(); refreshLine(id);
+  }
+}
+function refreshLine(id) {
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
+let toastTimer;
+function showToast(msg, actionLabel, action) {
+  document.querySelector(".toast")?.remove();
+  clearTimeout(toastTimer);
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<span>${esc(msg)}</span>${actionLabel ? `<button>${esc(actionLabel)}</button>` : ""}`;
+  if (actionLabel) t.querySelector("button").onclick = () => { t.remove(); action(); };
+  document.body.appendChild(t);
+  toastTimer = setTimeout(() => t.remove(), 5000);
+}
+
+function modal(html) {
+  closeModal();
+  const o = document.createElement("div");
+  o.className = "overlay";
+  o.innerHTML = `<div class="modal">${html}</div>`;
+  document.body.appendChild(o);
+  return o;
+}
+function closeModal() { document.querySelector(".overlay")?.remove(); }
+
+async function updateData() {
+  modal(`<div class="spinner"></div><p style="text-align:center; margin:0">Pobieranie aktualnych linii…<br><span class="muted">Może to potrwać kilkanaście sekund.</span></p>`);
+  try {
+    const res = await fetch("/api/lines", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(data.lines)) throw new Error(data.error || `Błąd serwera (${res.status})`);
+    if (!data.lines.length) throw new Error("Serwer nie zwrócił żadnych linii.");
+    const summary = applyUpdate(data.lines);
+    save();
+    render();
+    showSummary(summary);
+  } catch (e) {
+    modal(`<h2>Nie udało się pobrać danych</h2><p class="muted">${esc(e.message || e)}</p><p class="muted">Sprawdź połączenie z internetem i spróbuj ponownie. Twoje zapisy są bezpieczne.</p><div class="actions"><button class="btn" onclick="closeModal()">OK</button></div>`);
+  }
+}
+
+// Porównuje nowe dane z zapisanymi i przenosi to, co nieaktualne, do archiwum.
+function applyUpdate(newLines) {
+  const now = new Date().toISOString();
+  const fresh = {};
+  for (const l of newLines) fresh[l.id] = l;
+  const sum = { first: !state.dataset, added: [], removed: [], replaced: [], changed: [] };
+  if (state.dataset) {
+    for (const old of Object.values(state.dataset.lines)) {
+      const nw = fresh[old.id];
+      const v = state.visits[old.id] || {};
+      if (!nw) {
+        state.archive.lines.push({ ...old, visits: v, archivedAt: now, reason: "removed" });
+        delete state.visits[old.id];
+        sum.removed.push(old);
+        continue;
+      }
+      const common = old.stops.filter((s) => nw.stops.includes(s));
+      if (common.length < old.stops.length / 2) {
+        // trasa zmieniła się w większości: traktujemy jak nową linię
+        state.archive.lines.push({ ...old, visits: v, archivedAt: now, reason: "replaced" });
+        delete state.visits[old.id];
+        sum.replaced.push(nw);
+        continue;
+      }
+      const gone = old.stops.filter((s) => !nw.stops.includes(s));
+      const added = nw.stops.filter((s) => !old.stops.includes(s));
+      for (const s of gone) {
+        state.archive.stops.push({ lineId: old.id, type: old.type, number: old.number, stop: s, visitedAt: v[s] || null, archivedAt: now });
+        delete v[s];
+      }
+      if (gone.length || added.length) sum.changed.push({ line: nw, gone: gone.length, added: added.length });
+    }
+    for (const l of newLines) if (!state.dataset.lines[l.id]) sum.added.push(l);
+  }
+  state.dataset = { fetchedAt: now, lines: fresh };
+  return sum;
+}
+
+function showSummary(s) {
+  if (s.first) {
+    modal(`<h2>Gotowe</h2><p>Pobrano ${lineList("tram").length} linii tramwajowych i ${lineList("bus").length} autobusowych. Możesz zaczynać zaliczanie.</p><div class="actions"><button class="btn" onclick="closeModal()">Zaczynamy</button></div>`);
+    return;
+  }
+  const nums = (arr) => arr.map((l) => esc(l.number)).join(", ");
+  const parts = [];
+  if (s.added.length) parts.push(`<b>Nowe linie (${s.added.length}):</b><ul><li>${nums(s.added)}</li></ul>`);
+  if (s.removed.length) parts.push(`<b>Zlikwidowane, przeniesione do archiwum (${s.removed.length}):</b><ul><li>${nums(s.removed)}</li></ul>`);
+  if (s.replaced.length) parts.push(`<b>Całkiem nowa trasa, stara w archiwum (${s.replaced.length}):</b><ul><li>${nums(s.replaced)}</li></ul>`);
+  if (s.changed.length) parts.push(`<b>Zmienione fragmenty tras (${s.changed.length}):</b><ul>${s.changed.map((c) => `<li>${esc(c.line.number)}: ${c.gone ? `−${c.gone} do archiwum` : ""}${c.gone && c.added ? ", " : ""}${c.added ? `+${c.added} nowych` : ""}</li>`).join("")}</ul>`);
+  modal(`<h2>Dane zaktualizowane</h2>${parts.length ? parts.join("") : `<p class="muted">Brak zmian w liniach i przystankach.</p>`}<div class="actions"><button class="btn" onclick="closeModal()">OK</button></div>`);
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ app: "notes-mpk", exportedAt: new Date().toISOString(), ...state })], { type: "application/json" });
+  const a = document.createElement("a");
+  const d = new Date();
+  a.download = `notes-mpk-kopia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
+  a.href = URL.createObjectURL(blob);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+document.getElementById("importFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  let data;
+  try {
+    data = JSON.parse(await f.text());
+    if (data.app !== "notes-mpk" || typeof data.visits !== "object" || !data.archive) throw new Error();
+  } catch (e) {
+    modal(`<h2>Nieprawidłowy plik</h2><p class="muted">To nie jest kopia zapasowa Notes MPK.</p><div class="actions"><button class="btn" onclick="closeModal()">OK</button></div>`);
+    return;
+  }
+  const n = Object.values(data.visits).reduce((a, v) => a + Object.keys(v).length, 0);
+  const o = modal(`<h2>Przywrócić kopię?</h2><p class="muted">Kopia z ${data.exportedAt ? fmtDate(data.exportedAt) : "nieznanej daty"} zawiera ${n} zaliczonych przystanków. Obecne zapisy na tym telefonie zostaną zastąpione.</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="doImport">Przywróć</button></div>`);
+  o.querySelector("#doImport").onclick = () => {
+    state = Object.assign(EMPTY(), { dataset: data.dataset || null, visits: data.visits, archive: data.archive, reversed: data.reversed || {} });
+    save(); closeModal(); render(); showToast("Kopia przywrócona.");
+  };
+});
+
+// ================= Instalacja na telefonie =================
+let deferredInstall = null;
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isMobile = () => isIOS() || /android/i.test(navigator.userAgent);
+function installDismissed() { try { return localStorage.getItem("notes-mpk-install-hide") === "1"; } catch (e) { return false; } }
+function installBanner() {
+  if (isStandalone() || installDismissed() || !(isMobile() || deferredInstall)) return "";
+  return `<div class="install"><div class="install-ico"><img src="icon-192.png" alt=""></div>
+    <div class="install-txt"><b>Zainstaluj aplikację</b><span>Ikona na ekranie telefonu, działa bez internetu.</span></div>
+    <button class="btn install-btn" onclick="installApp()">Zainstaluj</button>
+    <button class="install-x" onclick="hideInstall()" aria-label="Zamknij">×</button></div>`;
+}
+function hideInstall() { try { localStorage.setItem("notes-mpk-install-hide", "1"); } catch (e) {} render(); }
+async function installApp() {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    const choice = await deferredInstall.userChoice.catch(() => null);
+    deferredInstall = null;
+    if (choice && choice.outcome === "accepted") showToast("Aplikacja instaluje się na ekranie głównym.");
+    render();
+    return;
+  }
+  if (isIOS()) {
+    const notSafari = /crios|fxios|edgios/i.test(navigator.userAgent);
+    modal(`<h2>Instalacja na iPhonie</h2>${notSafari ? `<p class="muted"><b>Najpierw otwórz tę stronę w Safari.</b> Z innych przeglądarek na iPhonie instalacja bywa niedostępna.</p>` : ""}
+      <ol class="steps"><li>Stuknij przycisk <b>Udostępnij</b> <span class="kbd">⬆︎</span> na pasku Safari (na dole ekranu albo obok adresu).</li>
+      <li>Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Stuknij <b>Dodaj</b> w prawym górnym rogu.</li></ol>
+      <div class="actions"><button class="btn" onclick="closeModal()">Rozumiem</button></div>`);
+  } else {
+    modal(`<h2>Instalacja na telefonie</h2><ol class="steps"><li>Otwórz menu przeglądarki <span class="kbd">⋮</span> w prawym górnym rogu.</li>
+      <li>Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.</li><li>Potwierdź <b>Zainstaluj</b>.</li></ol>
+      <p class="muted">Jeśli tej opcji nie ma, otwórz stronę w Chrome.</p><div class="actions"><button class="btn" onclick="closeModal()">Rozumiem</button></div>`);
+  }
+}
+function rerenderList() { if (isList(location.hash)) { const y = window.scrollY; render(); window.scrollTo(0, y); } }
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; rerenderList(); });
+window.addEventListener("appinstalled", () => { deferredInstall = null; rerenderList(); });
+
+// ================= Routing =================
+function render() {
+  const h = location.hash || "#/";
+  let html;
+  if (h.startsWith("#/linia/")) html = viewLine(decodeURIComponent(h.slice(8)));
+  else if (h === "#/przejechane") html = viewRidden();
+  else if (h === "#/przystanki") html = viewStops();
+  else if (h.startsWith("#/przystanek/")) html = viewStop(decodeURIComponent(h.slice(13)));
+  else if (h === "#/statystyki") html = viewStats();
+  else if (h === "#/archiwum") html = viewArchive();
+  else if (h === "#/dane") html = viewData();
+  else html = viewLines();
+  $app.innerHTML = navHtml(activeNav) + html;
+  if (ui.focusStop && h.startsWith("#/linia/")) {
+    const name = ui.focusStop; ui.focusStop = null;
+    const el = [...document.querySelectorAll(".stop")].find((b) => b.querySelector(".stop-name").textContent === name);
+    if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); });
+  }
+}
+const isList = (h) => !h || h === "#/" || h === "#" || h === "#/przystanki";
+let lastHash = location.hash;
+window.addEventListener("hashchange", () => {
+  if (isList(lastHash)) (ui.listYs ||= {})[lastHash || "#/"] = window.scrollY; // zapamiętaj miejsce na liście
+  lastHash = location.hash;
+  const focusing = !!ui.focusStop;
+  render();
+  if (!focusing) window.scrollTo(0, isList(location.hash) ? (ui.listYs || {})[location.hash || "#/"] || 0 : 0);
+});
+render();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
