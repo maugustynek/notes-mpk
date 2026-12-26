@@ -152,6 +152,11 @@
   .leaflet-bottom.leaflet-right { margin-bottom: 96px; }
   .arch-ico { flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ece9e2; color: var(--navy); display: grid; place-items: center; }
   .arch-ico svg { width: 22px; height: 22px; }
+  .sync-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 700; letter-spacing: 2px; text-align: center; background: #f1efe9; border: 1px dashed #c9c3b6; border-radius: 10px; padding: 10px; margin-bottom: 10px; color: var(--navy); user-select: all; }
+  .sync-status { font-size: 13px !important; }
+  .linkbtn { background: none; border: 0; color: #c8102e; font-size: 14px; padding: 6px 0 0; cursor: pointer; text-decoration: underline; }
+  .qr-box { display: grid; place-items: center; min-height: 230px; }
+  .qr-box img, .qr-box canvas { width: 220px; height: 220px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -299,7 +304,7 @@
 "use strict";
 // ================= Stan i zapis =================
 const STORAGE_KEY = "notes-mpk-v1";
-const EMPTY = () => ({ version: 1, dataset: null, visits: {}, archive: { lines: [], stops: [] }, reversed: {} });
+const EMPTY = () => ({ version: 1, dataset: null, visits: {}, archive: { lines: [], stops: [] }, reversed: {}, mod: {}, revMod: {} });
 
 function load() {
   try {
@@ -310,9 +315,22 @@ function load() {
   } catch (e) { return EMPTY(); }
 }
 let state = load();
-function save() {
+function save(fromSync) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch (e) { showToast("Nie udało się zapisać danych na telefonie."); }
+  if (!fromSync) scheduleSync();
+}
+// Każda zmiana zaliczenia lub odwrócenia zapisuje też swój czas, żeby synchronizacja wiedziała, która zmiana jest nowsza.
+const nowIso = () => new Date().toISOString();
+function setVisit(id, stop, value) {
+  const v = (state.visits[id] ||= {});
+  if (value) v[stop] = value; else delete v[stop];
+  ((state.mod ||= {})[id] ||= {})[stop] = nowIso();
+}
+function toggleReversed(id) {
+  state.reversed ||= {};
+  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  (state.revMod ||= {})[id] = nowIso();
 }
 
 // ================= Pomocnicze =================
@@ -395,8 +413,7 @@ function lineCard(l, note, right) {
 }
 function reverseFromCard(ev, id) {
   ev.stopPropagation();
-  state.reversed ||= {};
-  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  toggleReversed(id);
   save();
   const y = window.scrollY;
   const box = document.getElementById("lineList");
@@ -429,8 +446,7 @@ function viewLine(id) {
     <div class="stops">${stops}</div></main>` + nav("lines");
 }
 function reverseLine(id) {
-  state.reversed ||= {};
-  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  toggleReversed(id);
   save(); render();
 }
 
@@ -638,10 +654,12 @@ function viewData() {
     <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
       <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie. Linie, które znikną lub zmienią trasę, trafią do archiwum razem z Twoimi zapisami.</p>
       <button class="btn block" onclick="updateData()">${d ? "Aktualizuj dane" : "Pobierz linie"}</button></div>
+    <div class="section-title">Synchronizacja</div>
+    ${syncCard()}
     <div class="section-title">Kopia zapasowa</div>
     <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 2.0</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 2.1</p>
   </main>` + nav("data");
 }
 
@@ -663,14 +681,13 @@ function onSearch(v, now) {
 function toggleStop(id, i) {
   const l = state.dataset.lines[id];
   const stop = l.stops[i];
-  const v = (state.visits[id] ||= {});
-  if (v[stop]) {
-    const prev = v[stop];
-    delete v[stop];
+  const prev = visitsOf(id)[stop];
+  if (prev) {
+    setVisit(id, stop, null);
     save(); refreshLine(id);
-    showToast(`Odznaczono: ${stop}`, "Cofnij", () => { (state.visits[id] ||= {})[stop] = prev; save(); refreshLine(id); });
+    showToast(`Odznaczono: ${stop}`, "Cofnij", () => { setVisit(id, stop, prev); save(); refreshLine(id); });
   } else {
-    v[stop] = new Date().toISOString();
+    setVisit(id, stop, nowIso());
     save(); refreshLine(id);
   }
 }
@@ -729,16 +746,16 @@ function applyUpdate(newLines) {
       const nw = fresh[old.id];
       const v = state.visits[old.id] || {};
       if (!nw) {
-        state.archive.lines.push({ ...old, visits: v, archivedAt: now, reason: "removed" });
-        delete state.visits[old.id];
+        state.archive.lines.push({ ...old, visits: { ...v }, archivedAt: now, reason: "removed" });
+        for (const st of Object.keys(v)) setVisit(old.id, st, null);
         sum.removed.push(old);
         continue;
       }
       const common = old.stops.filter((s) => nw.stops.includes(s));
       if (common.length < old.stops.length / 2) {
         // trasa zmieniła się w większości: traktujemy jak nową linię
-        state.archive.lines.push({ ...old, visits: v, archivedAt: now, reason: "replaced" });
-        delete state.visits[old.id];
+        state.archive.lines.push({ ...old, visits: { ...v }, archivedAt: now, reason: "replaced" });
+        for (const st of Object.keys(v)) setVisit(old.id, st, null);
         sum.replaced.push(nw);
         continue;
       }
@@ -746,7 +763,7 @@ function applyUpdate(newLines) {
       const added = nw.stops.filter((s) => !old.stops.includes(s));
       for (const s of gone) {
         state.archive.stops.push({ lineId: old.id, type: old.type, number: old.number, stop: s, visitedAt: v[s] || null, archivedAt: now });
-        delete v[s];
+        if (v[s]) setVisit(old.id, s, null);
       }
       if (gone.length || added.length) sum.changed.push({ line: nw, gone: gone.length, added: added.length });
     }
@@ -795,7 +812,7 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
   const o = modal(`<h2>Przywrócić kopię?</h2><p class="muted">Kopia z ${data.exportedAt ? fmtDate(data.exportedAt) : "nieznanej daty"} zawiera ${n} zaliczonych przystanków. Obecne zapisy na tym telefonie zostaną zastąpione.</p>
     <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="doImport">Przywróć</button></div>`);
   o.querySelector("#doImport").onclick = () => {
-    state = Object.assign(EMPTY(), { dataset: data.dataset || null, visits: data.visits, archive: data.archive, reversed: data.reversed || {} });
+    state = Object.assign(EMPTY(), { dataset: data.dataset || null, visits: data.visits, archive: data.archive, reversed: data.reversed || {}, mod: data.mod || {}, revMod: data.revMod || {} });
     save(); closeModal(); render(); showToast("Kopia przywrócona.");
   };
 });
@@ -945,13 +962,141 @@ function drawLine(id, fit) {
 function mapToggle(id, i) {
   const l = state.dataset.lines[id];
   const st = l.stops[i];
-  const v = (state.visits[id] ||= {});
-  if (v[st]) delete v[st]; else v[st] = new Date().toISOString();
+  setVisit(id, st, visitsOf(id)[st] ? null : nowIso());
   save();
   mapObj.closePopup();
   drawLine(id, false);
   if (mapMarkers[i]) mapMarkers[i].openPopup();
 }
+
+// ================= Synchronizacja =================
+const SYNC_KEY = "notes-mpk-sync";
+let sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })();
+const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} };
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_RE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+function newCode() {
+  const r = crypto.getRandomValues(new Uint32Array(12));
+  const c = [...r].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+}
+const normCode = (v) => {
+  const c = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return c.length === 12 ? `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}` : c;
+};
+let syncTimer = null, syncBusy = false, syncAgain = false;
+function scheduleSync(delay = 1500) {
+  if (!sync.code) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, delay);
+}
+async function runSync(manual) {
+  if (!sync.code) return;
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true;
+  sync.state = "busy"; updateSyncBox();
+  try {
+    const payload = { visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive };
+    const res = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: sync.code, data: payload }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.data) throw new Error(out.error || `Błąd serwera (${res.status})`);
+    const before = JSON.stringify(payload);
+    Object.assign(state, { visits: out.data.visits || {}, mod: out.data.mod || {}, reversed: out.data.reversed || {}, revMod: out.data.revMod || {}, archive: out.data.archive || { lines: [], stops: [] } });
+    save(true);
+    sync.last = new Date().toISOString(); sync.error = null; sync.state = "ok";
+    saveSyncCfg();
+    if (JSON.stringify({ visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive }) !== before) refreshAfterSync();
+    if (manual) showToast("Zsynchronizowano.");
+  } catch (e) {
+    sync.error = navigator.onLine === false ? "Brak internetu. Zmiany wyślą się później." : String(e.message || e);
+    sync.state = "error"; saveSyncCfg();
+    if (manual) showToast(sync.error);
+  } finally {
+    syncBusy = false;
+    updateSyncBox();
+    if (syncAgain) { syncAgain = false; scheduleSync(300); }
+  }
+}
+function refreshAfterSync() {
+  const h = location.hash;
+  if (h === "#/mapa") { if (ui.mapLine && mapObj && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, false); return; }
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return; // nie przeszkadzaj w pisaniu
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+function syncStatusText() {
+  if (sync.state === "busy") return "Synchronizuję…";
+  if (sync.error) return `⚠️ ${esc(sync.error)}`;
+  if (sync.last) return `Ostatnia synchronizacja: ${fmtDate(sync.last)}`;
+  return "Jeszcze nie zsynchronizowano.";
+}
+function updateSyncBox() { const el = document.getElementById("syncStatus"); if (el) el.innerHTML = syncStatusText(); }
+function syncCard() {
+  if (!sync.code) {
+    return `<div class="card"><p>Połącz telefon i komputer, żeby zapisy były takie same na obu urządzeniach. Zmiany z obu urządzeń się łączą, nic nie zostanie nadpisane.</p>
+      <div style="display:flex; gap:8px"><button class="btn block" onclick="startNewSync()">Utwórz kod</button><button class="btn secondary block" onclick="askSyncCode()">Mam już kod</button></div></div>`;
+  }
+  return `<div class="card"><p>Kod synchronizacji tego urządzenia:</p>
+    <div class="sync-code">${esc(sync.code)}</div>
+    <p id="syncStatus" class="sync-status">${syncStatusText()}</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="runSync(true)">Synchronizuj teraz</button><button class="btn secondary block" onclick="showSyncQr()">Pokaż kod QR</button></div>
+    <p style="margin-top:12px">Na drugim urządzeniu otwórz <b>Dane → Synchronizacja → Mam już kod</b> i wpisz ten kod. Nikomu go nie pokazuj: kto ma kod, widzi i zmienia Twoje zapisy.</p>
+    <button class="linkbtn" onclick="stopSync()">Wyłącz synchronizację na tym urządzeniu</button></div>`;
+}
+function enableSync(code) {
+  sync = { code, last: null, error: null };
+  saveSyncCfg();
+  closeModal(); render();
+  runSync(true);
+}
+function startNewSync() { enableSync(newCode()); }
+function askSyncCode(prefill) {
+  const o = modal(`<h2>Połącz z kodem</h2><p class="muted">Wpisz kod z drugiego urządzenia (Dane → Synchronizacja). Zapisy z obu urządzeń zostaną połączone.</p>
+    <input id="syncInput" class="search" style="text-transform:uppercase; letter-spacing:1px; text-align:center; font-weight:700" placeholder="XXXX-XXXX-XXXX" value="${esc(prefill || "")}" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <p id="syncErr" class="muted" style="color:#c8102e; min-height:1em; margin:0"></p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="syncGo">Połącz</button></div>`);
+  const go = () => {
+    const c = normCode(o.querySelector("#syncInput").value);
+    if (!CODE_RE.test(c)) { o.querySelector("#syncErr").textContent = "Kod ma 12 znaków, np. K7PM-WX3R-9TQA."; return; }
+    enableSync(c);
+  };
+  o.querySelector("#syncGo").onclick = go;
+  o.querySelector("#syncInput").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  setTimeout(() => o.querySelector("#syncInput").focus(), 50);
+}
+function stopSync() {
+  const o = modal(`<h2>Wyłączyć synchronizację?</h2><p class="muted">Zapisy na tym urządzeniu zostaną, ale przestaną się łączyć z drugim urządzeniem. Kod możesz wpisać ponownie w każdej chwili.</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="stopGo">Wyłącz</button></div>`);
+  o.querySelector("#stopGo").onclick = () => { sync = {}; saveSyncCfg(); closeModal(); render(); };
+}
+let qrReady = null;
+function showSyncQr() {
+  const link = `${location.origin}${location.pathname}#/sync/${sync.code}`;
+  const o = modal(`<h2>Kod QR</h2><p class="muted">Zeskanuj aparatem drugiego telefonu. Otworzy się aplikacja z gotowym kodem.</p>
+    <div id="qrBox" class="qr-box"><div class="spinner"></div></div><div class="sync-code" style="margin-top:10px">${esc(sync.code)}</div>
+    <p class="muted" style="font-size:13px">Na iPhonie zainstalowana aplikacja ma osobną pamięć od Safari, więc tam pewniej jest wpisać kod ręcznie w zainstalowanej aplikacji.</p>
+    <div class="actions"><button class="btn" onclick="closeModal()">Zamknij</button></div>`);
+  qrReady ||= new Promise((ok, fail) => {
+    const js = document.createElement("script");
+    js.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    js.onload = ok; js.onerror = () => { qrReady = null; fail(); };
+    document.head.appendChild(js);
+  });
+  qrReady.then(() => {
+    const box = o.querySelector("#qrBox"); box.innerHTML = "";
+    new QRCode(box, { text: link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+  }).catch(() => { o.querySelector("#qrBox").innerHTML = `<p class="muted">Nie udało się wczytać kodu QR. Wpisz kod ręcznie.</p>`; });
+}
+function checkSyncLink() {
+  const m = location.hash.match(/^#\/sync\/([A-Za-z0-9-]+)$/);
+  if (!m) return false;
+  const code = normCode(m[1]);
+  history.replaceState(null, "", location.pathname + "#/dane");
+  render();
+  if (CODE_RE.test(code) && code !== sync.code) askSyncCode(code);
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
+window.addEventListener("online", () => scheduleSync(300));
 
 // ================= Instalacja na telefonie =================
 let deferredInstall = null;
@@ -1023,7 +1168,8 @@ window.addEventListener("hashchange", () => {
   render();
   if (!focusing) window.scrollTo(0, isList(location.hash) ? (ui.listYs || {})[location.hash || "#/"] || 0 : 0);
 });
-render();
+if (!checkSyncLink()) render();
+scheduleSync(500);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
