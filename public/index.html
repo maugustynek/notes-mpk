@@ -119,6 +119,10 @@
   .check-mini { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #b9b4aa; display: grid; place-items: center; order: 2; }
   .sc-state.on .check-mini { background: var(--done); border-color: var(--done); }
   .sc-state.on .check-mini::after { content: ""; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+  .card-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .rev-mini { width: 32px; height: 28px; display: grid; place-items: center; background: #f1efe9; border: 1px solid var(--line); border-radius: 8px; color: var(--navy); cursor: pointer; padding: 0; }
+  .rev-mini svg { width: 16px; height: 16px; }
+  .rev-mini.on { background: var(--navy); border-color: var(--navy); color: #fff; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -344,14 +348,30 @@ function lastVisit(id) {
 function terminals(from, to) {
   return `<span class="terms"><span class="term"><i class="dot"></i>${esc(from)}</span><span class="term"><i class="dot end"></i>${esc(to)}</span></span>`;
 }
+const isRev = (id) => !!(state.reversed && state.reversed[id]);
 function lineCard(l, note, right) {
   const p = progress(l);
   const full = p.total && p.done === p.total;
-  return `<button class="line-card" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'">
+  const rev = isRev(l.id);
+  const side = right !== undefined ? right
+    : `<span class="card-side"><span class="line-count ${full ? "full" : ""}">${p.done}/${p.total}</span>
+       <button class="rev-mini ${rev ? "on" : ""}" onclick="reverseFromCard(event, '${esc(l.id)}')" aria-label="Odwróć kolejność">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></span>`;
+  return `<div class="line-card" role="link" tabindex="0" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'">
     <span class="badge ${l.type} ${full ? "full" : ""}">${esc(l.number)}</span>
-    <span class="line-info">${terminals(l.from, l.to)}
+    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}
       <span class="bar" style="display:block"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></span>${note ? `<span class="line-note">${note}</span>` : ""}</span>
-    ${right !== undefined ? right : `<span class="line-count ${full ? "full" : ""}">${p.done}/${p.total}</span>`}</button>`;
+    ${side}</div>`;
+}
+function reverseFromCard(ev, id) {
+  ev.stopPropagation();
+  state.reversed ||= {};
+  if (state.reversed[id]) delete state.reversed[id]; else state.reversed[id] = true;
+  save();
+  const y = window.scrollY;
+  const box = document.getElementById("lineList");
+  if (box && isList(location.hash)) onSearch(ui.query, true); else render();
+  window.scrollTo(0, y);
 }
 
 function viewLine(id) {
@@ -586,22 +606,23 @@ function viewData() {
     <div class="section-title">Kopia zapasowa</div>
     <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.5</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.8</p>
   </main>` + nav("data");
 }
 
 // ================= Akcje =================
 function setTab(t) { ui.tab = t; ui.query = ""; render(); window.scrollTo(0, 0); }
 let searchTimer;
-function onSearch(v) {
+function onSearch(v, now) {
   ui.query = v;
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
+  const run = () => {
     const q = norm(v.trim());
     let lines = lineList(ui.tab);
     if (q) lines = lines.filter((l) => norm(l.number).startsWith(q) || l.stops.some((s) => norm(s).includes(q)));
     document.getElementById("lineList").innerHTML = lines.length ? lines.map((l) => lineCard(l)).join("") : `<div class="empty">Nic nie znaleziono.</div>`;
-  }, 120);
+  };
+  if (now) run(); else searchTimer = setTimeout(run, 120);
 }
 
 function toggleStop(id, i) {
