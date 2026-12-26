@@ -641,7 +641,7 @@ function viewData() {
     <div class="section-title">Kopia zapasowa</div>
     <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.9</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 2.0</p>
   </main>` + nav("data");
 }
 
@@ -880,6 +880,31 @@ function stopPopup(id, i) {
   return `<div class="pop"><b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}` : "Niezaliczony"}</div>
     <button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button></div>`;
 }
+function decodePoly(str) {
+  const pts = [];
+  let i = 0, la = 0, lo = 0;
+  const next = () => { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < str.length) { la += next(); lo += next(); pts.push([la / 1e5, lo / 1e5]); }
+  return pts;
+}
+// Odcinki trasy między kolejnymi przystankami: po ulicach/torach, gdy są dane, w przeciwnym razie prosto.
+function lineSegments(l) {
+  const segs = [];
+  const straight = (a, b) => { if (a >= 0 && b >= 0 && l.coords[a] && l.coords[b]) segs.push({ pts: [l.coords[a], l.coords[b]], a, b }); };
+  const dirs = (l.dirs || []).filter((d) => d.s && d.s.length > 1);
+  if (!dirs.length) { for (let i = 1; i < l.stops.length; i++) straight(i - 1, i); return { segs, exact: false }; }
+  let exact = true;
+  for (const d of dirs) {
+    if (d.p && d.c && d.c.length === d.s.length) {
+      const P = decodePoly(d.p);
+      for (let k = 1; k < d.s.length; k++) segs.push({ pts: P.slice(d.c[k - 1], d.c[k] + 1), a: d.s[k - 1], b: d.s[k] });
+    } else {
+      exact = false;
+      for (let k = 1; k < d.s.length; k++) straight(d.s[k - 1], d.s[k]);
+    }
+  }
+  return { segs, exact };
+}
 function drawLine(id, fit) {
   if (!mapObj) return;
   const l = state.dataset.lines[id];
@@ -887,8 +912,14 @@ function drawLine(id, fit) {
   const v = visitsOf(id);
   mapLayer.clearLayers();
   mapMarkers = [];
-  const pts = l.coords.filter(Boolean);
-  if (pts.length > 1) L.polyline(pts, { color, weight: 5, opacity: 0.75 }).addTo(mapLayer);
+  const { segs, exact } = lineSegments(l);
+  const isDone = (sg) => sg.a >= 0 && sg.b >= 0 && v[l.stops[sg.a]] && v[l.stops[sg.b]];
+  // najpierw cała trasa w kolorze linii, na wierzchu zielone odcinki między zaliczonymi przystankami
+  const base = segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts);
+  const green = segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts);
+  if (base.length) L.polyline(base, { color, weight: 5, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer);
+  if (green.length) L.polyline(green, { color: "#1f8a4c", weight: 6, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer);
+  const pts = segs.flatMap((sg) => sg.pts).concat(l.coords.filter(Boolean));
   l.stops.forEach((st, i) => {
     const c = l.coords[i];
     if (!c) return;
@@ -907,7 +938,7 @@ function drawLine(id, fit) {
   const rev = isRev(id);
   document.getElementById("mapCard").innerHTML = `<div class="map-card">
     <span class="badge ${l.type}">${esc(l.number)}</span>
-    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}${pts.length < l.stops.length ? ` · ${l.stops.length - pts.length} bez położenia` : ""}</span></span>
+    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}${exact ? "" : ` · trasa uproszczona${l.dirs ? "" : ", zaktualizuj dane"}`}</span></span>
     <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
     <button class="rev-mini" onclick="clearMapLine()" aria-label="Zamknij">×</button></span></div>`;
 }
