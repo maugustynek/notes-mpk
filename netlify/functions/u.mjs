@@ -249,6 +249,28 @@ export function createApi(store) {
       };
     },
 
+    // wyszukiwanie znajomych po nazwie użytkownika (początek nazwy); zwraca ich konta do obserwowania
+    async searchUsers(b, s) {
+      const q = uidOf(b.q);
+      if (!q) return { results: [] };
+      const { blobs } = await store.list({ prefix: "user/" + q });
+      const keys = blobs.map((x) => x.key).sort((x, y) => (x === "user/" + q ? -1 : y === "user/" + q ? 1 : x.localeCompare(y))).slice(0, 10);
+      const users = (await Promise.all(keys.map((k) => store.get(k, { type: "json" })))).filter(Boolean);
+      const u = s.user;
+      const results = await Promise.all(users.map(async (x) => {
+        const accs = (await Promise.all((x.accounts || []).map(getAcc))).filter(Boolean);
+        return {
+          username: x.username,
+          me: x.uid === s.uid,
+          accounts: accs.map((a) => ({
+            id: a.id, name: a.name, ownerName: a.ownerName,
+            status: x.uid === s.uid ? "mine" : (u.following || []).includes(a.id) ? "following" : (u.requested || []).includes(a.id) ? "requested" : "none",
+          })),
+        };
+      }));
+      return { results };
+    },
+
     // --- obserwowanie ---
     async requestFollow(b, s) {
       const a = await getAcc(b.id);
