@@ -1,5 +1,5 @@
 // Netlify: /api/lines (wersja samodzielna: cały kod w jednym pliku)
-// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i autobusy Mobilis, z położeniem przystanków.
+// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, z położeniem przystanków i przebiegiem tras.
 // Przetwarzanie danych GTFS bez zewnętrznych bibliotek.
 import { inflateRawSync } from "node:zlib";
 
@@ -142,7 +142,7 @@ export function buildLines(zipBuffers, type) {
 }
 
 function addFeed(zipBuffer, type, patterns, coords) {
-  const files = readZip(zipBuffer, ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]);
+  const files = readZip(zipBuffer, ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt", "shapes.txt"]);
   for (const f of ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]) {
     if (!files[f]) throw new Error(`Brak pliku ${f} w danych (${type})`);
   }
@@ -161,20 +161,20 @@ function addFeed(zipBuffer, type, patterns, coords) {
     routeNum.set(id, (short || long || id).trim());
   });
 
-  const tripInfo = new Map(); // trip_id -> [number, direction]
-  csvTable(files["trips.txt"], ["trip_id", "route_id", "direction_id"], ([trip, route, dir]) => {
+  const tripInfo = new Map(); // trip_id -> [number, direction, shape_id]
+  csvTable(files["trips.txt"], ["trip_id", "route_id", "direction_id", "shape_id"], ([trip, route, dir, shape]) => {
     const num = routeNum.get(route);
-    if (num) tripInfo.set(trip, [num, dir === undefined || dir === "" ? null : dir]);
+    if (num) tripInfo.set(trip, [num, dir === undefined || dir === "" ? null : dir, shape || null]);
   });
 
   const local = new Map();
   const addTrip = (trip, arr) => {
-    const [num, dir] = tripInfo.get(trip);
+    const [num, dir, shape] = tripInfo.get(trip);
     arr.sort((x, y) => x[0] - y[0]);
-    const names = [];
+    const names = [], ids = [];
     for (const [, id] of arr) {
       const nm = stopName.get(id) || id;
-      if (names[names.length - 1] !== nm) names.push(nm);
+      if (names[names.length - 1] !== nm) { names.push(nm); ids.push(id); }
     }
     if (names.length < 2) return;
     let used = usedStops.get(num);
@@ -184,10 +184,13 @@ function addFeed(zipBuffer, type, patterns, coords) {
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
     const g = local.get(num);
-    if (!g.has(group)) g.set(group, { total: 0, pats: new Map() });
+    if (!g.has(group)) g.set(group, { total: 0, pats: new Map(), reps: new Map() });
     const gg = g.get(group);
     gg.total++;
     gg.pats.set(key, (gg.pats.get(key) || 0) + 1);
+    // przykładowy kurs dla wzorca: stanowiska i przebieg trasy (wolimy kurs z przebiegiem)
+    const r = gg.reps.get(key);
+    if (!r || (!r.shape && shape)) gg.reps.set(key, { ids, shape });
   };
 
   // stop_times.txt jest zwykle pogrupowany według kursu: kurs przetwarzamy, gdy się skończy,
@@ -232,6 +235,35 @@ function addFeed(zipBuffer, type, patterns, coords) {
     }
   }
 
+  // przebiegi tras (shapes.txt) dla najczęstszych wariantów każdego kierunku
+  const geo = new Map(); // klucz wzorca -> { p: zakodowana trasa, c: indeksy punktów przy przystankach }
+  if (files["shapes.txt"]) {
+    const want = new Map(); // shape_id -> [klucze wzorców]
+    for (const groups of local.values()) for (const gg of groups.values()) {
+      let top = null, topCnt = -1;
+      for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
+      const r = gg.reps.get(top);
+      if (r && r.shape) { if (!want.has(r.shape)) want.set(r.shape, []); want.get(r.shape).push([top, r]); }
+    }
+    const pts = new Map();
+    csvTable(files["shapes.txt"], ["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"], ([id, la, lo, seq]) => {
+      if (!want.has(id)) return;
+      let a = pts.get(id);
+      if (!a) pts.set(id, (a = []));
+      a.push([+seq, +la, +lo]);
+    });
+    for (const [id, list] of want) {
+      const a = pts.get(id);
+      if (!a || a.length < 2) continue;
+      a.sort((x, y) => x[0] - y[0]);
+      const line = a.map(([, la, lo]) => [la, lo]);
+      for (const [key, r] of list) {
+        const g2 = shapeForStops(line, r.ids.map((sid) => stopPos.get(sid) || null));
+        if (g2) geo.set(key, g2);
+      }
+    }
+  }
+
   // Kierunki z różnych plików łączymy po pętlach najczęstszego wariantu,
   // bo numeracja kierunków (direction_id) u różnych przewoźników może być odwrotna.
   for (const [num, groups] of local) {
@@ -242,10 +274,11 @@ function addFeed(zipBuffer, type, patterns, coords) {
       for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
       const names = top.split("\u0001");
       const group = names[0] + "\u0002" + names[names.length - 1];
-      if (!g.has(group)) g.set(group, { total: 0, pats: new Map() });
+      if (!g.has(group)) g.set(group, { total: 0, pats: new Map(), geo: new Map() });
       const t = g.get(group);
       t.total += gg.total;
       for (const [k, c] of gg.pats) t.pats.set(k, (t.pats.get(k) || 0) + c);
+      if (geo.has(top) && !t.geo.has(top)) t.geo.set(top, geo.get(top));
     }
   }
 }
@@ -255,19 +288,27 @@ function finishLines(patterns, type, coords) {
   const lines = [];
   for (const [num, groups] of patterns) {
     const ranked = [...groups.values()].sort((x, y) => y.total - x.total).slice(0, 2);
-    const best = ranked.map((g) => {
+    const bestKeys = ranked.map((g) => {
       let topKey = null, topCnt = -1;
       for (const [k, c] of g.pats) {
         if (c > topCnt || (c === topCnt && k.length > topKey.length)) { topKey = k; topCnt = c; }
       }
-      return topKey.split("\u0001");
+      return topKey;
     });
+    const best = bestKeys.map((k) => k.split("\u0001"));
     const main = best[0];
     const stops = mergeDirections(main, best[1]);
     const cm = coords.get(num) || new Map();
     const pos = stops.map((st) => {
       const a = cm.get(st);
       return a && a[2] ? [+(a[0] / a[2]).toFixed(5), +(a[1] / a[2]).toFixed(5)] : null;
+    });
+    // kierunki: kolejność przystanków (indeksy w "stops") i przebieg trasy po ulicach/torach
+    const dirs = best.map((names, di) => {
+      const d = { s: names.map((n) => stops.indexOf(n)) };
+      const gm = ranked[di].geo && ranked[di].geo.get(bestKeys[di]);
+      if (gm) { d.p = gm.p; d.c = gm.c; }
+      return d;
     });
     lines.push({
       id: (type === "tram" ? "T-" : "A-") + num,
@@ -277,10 +318,84 @@ function finishLines(patterns, type, coords) {
       to: main[main.length - 1],
       stops,
       coords: pos,
+      dirs,
     });
   }
   lines.sort((a, b) => naturalCmp(a.number, b.number));
   return lines;
+}
+
+// ---------- Geometria tras ----------
+const RAD = Math.PI / 180;
+function dist2(a, b) { // kwadrat odległości w metrach (przybliżenie lokalne)
+  const x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * RAD) * 111320;
+  const y = (b[0] - a[0]) * 110540;
+  return x * x + y * y;
+}
+function segDist2(p, a, b) {
+  const kx = Math.cos(p[0] * RAD) * 111320, ky = 110540;
+  const ax = (a[1] - p[1]) * kx, ay = (a[0] - p[0]) * ky, bx = (b[1] - p[1]) * kx, by = (b[0] - p[0]) * ky;
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  let t = l ? -(ax * dx + ay * dy) / l : 0;
+  t = Math.max(0, Math.min(1, t));
+  const x = ax + t * dx, y = ay + t * dy;
+  return x * x + y * y;
+}
+// Upraszcza linię (Douglas-Peucker) z tolerancją w metrach.
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]], t2 = tol * tol;
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    let mx = -1, mi = -1;
+    for (let k = i + 1; k < j; k++) { const d = segDist2(pts[k], pts[i], pts[j]); if (d > mx) { mx = d; mi = k; } }
+    if (mx > t2) { keep[mi] = 1; stack.push([i, mi], [mi, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+// Zakodowana polilinia (format Google, dokładność 5 miejsc).
+function encode(pts) {
+  let out = "", pla = 0, plo = 0;
+  const enc = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 0x20) { out += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  for (const [la, lo] of pts) {
+    const a = Math.round(la * 1e5), b = Math.round(lo * 1e5);
+    enc(a - pla); enc(b - plo); pla = a; plo = b;
+  }
+  return out;
+}
+// Dopasowuje przystanki do punktów trasy (po kolei, bez cofania się) i upraszcza odcinki między nimi.
+export function shapeForStops(line, stopPts) {
+  const cut = [];
+  let from = 0;
+  for (let k = 0; k < stopPts.length; k++) {
+    const sp = stopPts[k];
+    if (!sp) { cut.push(-1); continue; }
+    // pierwsze lokalne minimum bliżej niż 150 m; w razie braku najbliższy punkt dalej na trasie
+    let best = -1, bestD = Infinity, firstGood = -1;
+    for (let i = from; i < line.length; i++) {
+      const d = dist2(sp, line[i]);
+      if (d < bestD) { bestD = d; best = i; }
+      if (firstGood < 0 && d < 150 * 150) firstGood = i;
+      if (firstGood >= 0 && d > bestD + 300 * 300) break; // oddalamy się od najbliższego punktu
+    }
+    if (best < 0) return null;
+    cut.push(best);
+    from = best;
+  }
+  // uzupełnij przystanki bez położenia
+  for (let k = 0; k < cut.length; k++) if (cut[k] < 0) cut[k] = k ? cut[k - 1] : 0;
+  const outPts = [], outCut = [];
+  outPts.push(line[cut[0]]);
+  outCut.push(0);
+  for (let k = 1; k < cut.length; k++) {
+    const seg = simplify(line.slice(cut[k - 1], cut[k] + 1), 5);
+    for (let i = 1; i < seg.length; i++) outPts.push(seg[i]);
+    outCut.push(outPts.length - 1);
+  }
+  if (outPts.length < 2) return null;
+  return { p: encode(outPts), c: outCut };
 }
 
 // Wspólna obsługa /api/lines dla Netlify i Vercela.
