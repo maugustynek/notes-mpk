@@ -1,5 +1,5 @@
 // Netlify: /api/lines (wersja samodzielna: cały kod w jednym pliku)
-// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i autobusy Mobilis.
+// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i autobusy Mobilis, z położeniem przystanków.
 // Przetwarzanie danych GTFS bez zewnętrznych bibliotek.
 import { inflateRawSync } from "node:zlib";
 
@@ -136,18 +136,25 @@ export function buildLines(zipBuffers, type) {
   if (!Array.isArray(zipBuffers)) zipBuffers = [zipBuffers];
   // numer linii -> grupa kierunku -> wzorzec -> liczba kursów
   const patterns = new Map();
-  zipBuffers.forEach((buf) => addFeed(buf, type, patterns));
-  return finishLines(patterns, type);
+  const coords = new Map(); // numer linii -> nazwa przystanku -> [suma szer., suma dł., liczba]
+  zipBuffers.forEach((buf) => addFeed(buf, type, patterns, coords));
+  return finishLines(patterns, type, coords);
 }
 
-function addFeed(zipBuffer, type, patterns) {
+function addFeed(zipBuffer, type, patterns, coords) {
   const files = readZip(zipBuffer, ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]);
   for (const f of ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]) {
     if (!files[f]) throw new Error(`Brak pliku ${f} w danych (${type})`);
   }
 
   const stopName = new Map();
-  csvTable(files["stops.txt"], ["stop_id", "stop_name"], ([id, name]) => stopName.set(id, (name || "").trim()));
+  const stopPos = new Map();
+  csvTable(files["stops.txt"], ["stop_id", "stop_name", "stop_lat", "stop_lon"], ([id, name, lat, lon]) => {
+    stopName.set(id, (name || "").trim());
+    const la = parseFloat(lat), lo = parseFloat(lon);
+    if (isFinite(la) && isFinite(lo) && la && lo) stopPos.set(id, [la, lo]);
+  });
+  const usedStops = new Map(); // numer linii -> zbiór stop_id (stanowisk) używanych przez tę linię
 
   const routeNum = new Map();
   csvTable(files["routes.txt"], ["route_id", "route_short_name", "route_long_name"], ([id, short, long]) => {
@@ -170,6 +177,9 @@ function addFeed(zipBuffer, type, patterns) {
       if (names[names.length - 1] !== nm) names.push(nm);
     }
     if (names.length < 2) return;
+    let used = usedStops.get(num);
+    if (!used) usedStops.set(num, (used = new Set()));
+    for (const [, id] of arr) used.add(id);
     const group = dir !== null ? "d" + dir : "t" + [names[0], names[names.length - 1]].sort().join("|");
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
@@ -208,6 +218,20 @@ function addFeed(zipBuffer, type, patterns) {
     for (const [trip, arr] of all) addTrip(trip, arr);
   }
   // dołącz wyniki tego pliku do wspólnych wzorców
+  // położenie przystanku na linii = średnia stanowisk o tej nazwie, z których linia korzysta
+  for (const [num, ids] of usedStops) {
+    if (!coords.has(num)) coords.set(num, new Map());
+    const m = coords.get(num);
+    for (const id of ids) {
+      const pos = stopPos.get(id);
+      if (!pos) continue;
+      const nm = stopName.get(id) || id;
+      const acc = m.get(nm) || [0, 0, 0];
+      acc[0] += pos[0]; acc[1] += pos[1]; acc[2]++;
+      m.set(nm, acc);
+    }
+  }
+
   // Kierunki z różnych plików łączymy po pętlach najczęstszego wariantu,
   // bo numeracja kierunków (direction_id) u różnych przewoźników może być odwrotna.
   for (const [num, groups] of local) {
@@ -226,7 +250,7 @@ function addFeed(zipBuffer, type, patterns) {
   }
 }
 
-function finishLines(patterns, type) {
+function finishLines(patterns, type, coords) {
 
   const lines = [];
   for (const [num, groups] of patterns) {
@@ -240,6 +264,11 @@ function finishLines(patterns, type) {
     });
     const main = best[0];
     const stops = mergeDirections(main, best[1]);
+    const cm = coords.get(num) || new Map();
+    const pos = stops.map((st) => {
+      const a = cm.get(st);
+      return a && a[2] ? [+(a[0] / a[2]).toFixed(5), +(a[1] / a[2]).toFixed(5)] : null;
+    });
     lines.push({
       id: (type === "tram" ? "T-" : "A-") + num,
       type,
@@ -247,6 +276,7 @@ function finishLines(patterns, type) {
       from: main[0],
       to: main[main.length - 1],
       stops,
+      coords: pos,
     });
   }
   lines.sort((a, b) => naturalCmp(a.number, b.number));
