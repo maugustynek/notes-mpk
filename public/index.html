@@ -76,6 +76,7 @@
   }
   .badge.tram { background: var(--tram); }
   .badge.bus { background: var(--bus); }
+  .badge.night { background: #15171c; }
   .badge.full { box-shadow: 0 0 0 3px var(--done-bg), 0 0 0 5px var(--done); }
   .line-info { flex: 1; min-width: 0; }
   .line-route { display: block; font-size: 14px; color: var(--muted); line-height: 1.3; }
@@ -135,6 +136,16 @@
   .mr:last-child { border-bottom: 0; }
   .mr .badge.mini { min-width: 40px; height: 28px; font-size: 14px; border-radius: 7px; }
   .mr-t { flex: 1; min-width: 0; }
+  .mr-t b { font-weight: 600; }
+  .mr-sub { display: block; font-size: 12px; color: var(--muted); }
+  .mr-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); padding: 8px 12px 4px; background: #faf9f6; border-bottom: 1px solid var(--line); }
+  .mr-pin { flex: none; width: 40px; display: grid; place-items: center; color: var(--navy); }
+  .mr-pin svg { width: 22px; height: 22px; }
+  .stop-pin span { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; background: var(--accent); border: 3px solid #fff; transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .pop-lines { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .pop-line { background: none; border: 2px solid transparent; border-radius: 9px; padding: 1px; cursor: pointer; }
+  .pop-line.on { border-color: var(--done); }
+  .pop-line .badge.mini { min-width: 38px; height: 26px; font-size: 13px; border-radius: 6px; }
   .map-msg { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; text-align: center; }
   .map-msg span { display: inline-block; background: rgba(255,255,255,.95); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
   .map-msg:empty { display: none; }
@@ -152,11 +163,53 @@
   .leaflet-bottom.leaflet-right { margin-bottom: 96px; }
   .arch-ico { flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ece9e2; color: var(--navy); display: grid; place-items: center; }
   .arch-ico svg { width: 22px; height: 22px; }
-  .sync-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 700; letter-spacing: 2px; text-align: center; background: #f1efe9; border: 1px dashed #c9c3b6; border-radius: 10px; padding: 10px; margin-bottom: 10px; color: var(--navy); user-select: all; }
+  .sync-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: clamp(15px, 4.6vw, 20px); font-weight: 700; letter-spacing: 1px; white-space: nowrap; text-align: center; background: #f1efe9; border: 1px dashed #c9c3b6; border-radius: 10px; padding: 10px; margin-bottom: 10px; color: var(--navy); user-select: all; }
   .sync-status { font-size: 13px !important; }
   .linkbtn { background: none; border: 0; color: #c8102e; font-size: 14px; padding: 6px 0 0; cursor: pointer; text-decoration: underline; }
   .qr-box { display: grid; place-items: center; min-height: 230px; }
   .qr-box img, .qr-box canvas { width: 220px; height: 220px; }
+  .acc-chip { flex: none; max-width: 48%; display: flex; align-items: center; gap: 4px; background: rgba(255,255,255,.14); border: 0; color: #fff; border-radius: 99px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; position: relative; }
+  .acc-chip span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #1b1f27; font-size: 11px; font-weight: 800; margin-left: 4px; }
+  .ro-banner { background: #fff3cf; color: #6b4e00; font-size: 13px; padding: 8px 14px; text-align: center; border-bottom: 1px solid #f0dca0; }
+  .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+  .avatar.small { width: 30px; height: 30px; font-size: 13px; }
+  .avatar.owner { background: var(--navy); }
+  .avatar.editor { background: #6a4c93; }
+  .avatar.follower { background: #ece9e2; color: var(--ink); }
+  .me-card { display: flex; align-items: center; gap: 12px; }
+  .acc-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .acc-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; cursor: pointer; }
+  .acc-row:last-child { border-bottom: 0; }
+  .acc-row.on { background: #eef6f1; }
+  .acc-check { flex: none; width: 24px; color: var(--done); font-weight: 800; font-size: 18px; text-align: center; }
+  .person { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .person:last-child { border-bottom: 0; }
+  .pname { flex: 1; min-width: 100px; font-size: 14px; }
+  .pbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .mini-btn { background: #f1efe9; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; white-space: nowrap; }
+  .mini-btn.ok { background: var(--done); border-color: var(--done); color: #fff; }
+  .mini-btn.warn { color: #c8102e; }
+  .warn-btn { background: #c8102e; }
+  .tag { font-size: 11px; font-weight: 700; color: var(--muted); background: #ece9e2; border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+  .sub-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 12px 0 2px; }
+  .chk { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 15px; }
+  .chk input { width: 20px; height: 20px; }
+  .auth { min-height: 100vh; min-height: 100dvh; padding: calc(var(--safe-t) + 28px) 16px 32px; background: linear-gradient(180deg, var(--navy) 0, var(--navy) 260px, var(--bg) 260px); }
+  .auth-logo { text-align: center; color: #fff; margin-bottom: 18px; }
+  .auth-logo img { width: 64px; height: 64px; border-radius: 14px; }
+  .auth-logo h1 { margin: 8px 0 2px; font-size: 24px; }
+  .auth-logo p { margin: 0; opacity: .8; font-size: 14px; }
+  .auth-card { background: var(--card); border-radius: 18px; padding: 18px; max-width: 420px; margin: 0 auto; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  .auth-card h2 { margin: 0 0 12px; font-size: 20px; }
+  .auth-card label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .auth-card label input { display: block; width: 100%; margin-top: 5px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; background: #fff; }
+  .auth-card .btn { margin-top: 4px; }
+  .auth-tabs { display: flex; background: #f1efe9; border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+  .auth-tabs button { flex: 1; background: none; border: 0; border-radius: 9px; padding: 10px; font-weight: 700; font-size: 15px; color: var(--muted); cursor: pointer; }
+  .auth-tabs button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .auth-info { background: #eef6f1; color: #1d5c37; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
+  .auth-err { color: #c8102e; font-size: 14px; min-height: 1em; margin: 8px 0 0; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -315,9 +368,23 @@ function load() {
   } catch (e) { return EMPTY(); }
 }
 let state = load();
+// zapisy sprzed wprowadzenia kont (przenoszone na pierwsze konto)
+const legacyData = state.migrated ? null : { visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive };
+const legacyCount = () => (legacyData ? Object.values(legacyData.visits || {}).reduce((a, v) => a + Object.keys(v).length, 0) : 0);
+const ACC_FIELDS = ["visits", "mod", "reversed", "revMod", "archive"];
+function accFields() { const o = {}; for (const k of ACC_FIELDS) o[k] = state[k]; return o; }
+function setAccFields(d) {
+  d = d || {};
+  state.visits = d.visits || {}; state.mod = d.mod || {}; state.reversed = d.reversed || {}; state.revMod = d.revMod || {};
+  state.archive = d.archive && d.archive.lines ? d.archive : { lines: [], stops: [] };
+}
 function save(fromSync) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (e) { showToast("Nie udało się zapisać danych na telefonie."); }
+  try {
+    if (typeof active !== "undefined" && active) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, dataset: state.dataset, migrated: true }));
+      localStorage.setItem(ACC_PREFIX + active.id, JSON.stringify(accFields()));
+    } else localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) { showToast("Nie udało się zapisać danych na urządzeniu."); }
   if (!fromSync) scheduleSync();
 }
 // Każda zmiana zaliczenia lub odwrócenia zapisuje też swój czas, żeby synchronizacja wiedziała, która zmiana jest nowsza.
@@ -336,13 +403,23 @@ function toggleReversed(id) {
 // ================= Pomocnicze =================
 const $app = document.getElementById("app");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtDate = (iso) => new Date(iso).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const fmtTime = (iso) => new Date(iso).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
-const fmtDay = (iso) => new Date(iso).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" });
+const isDate = (x) => typeof x === "string" && x.length > 9;
+const fmtDate = (iso) => (isDate(iso) ? new Date(iso).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const fmtTime = (iso) => (isDate(iso) ? new Date(iso).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "");
+const fmtDay = (iso) => (isDate(iso) ? new Date(iso).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 const TYPE_NAME = { tram: "Tramwaje", bus: "Autobusy" };
+const TAB_NAME = { tram: "Tramwaje", bus: "Autobusy", archive: "Archiwum" };
 const TYPE_ONE = { tram: "tramwaj", bus: "autobus" };
 const lineList = (type) => state.dataset ? Object.values(state.dataset.lines).filter((l) => !type || l.type === type) : [];
 const visitsOf = (id) => state.visits[id] || {};
+// linie nocne: tramwaje 60–69, autobusy 600–699 i 900–999
+const isNight = (l) => {
+  const n = parseInt(l.number, 10);
+  if (String(n) !== String(l.number)) return false;
+  return l.type === "tram" ? n >= 60 && n < 70 : (n >= 600 && n < 700) || (n >= 900 && n < 1000);
+};
+const cls = (l) => l.type + (isNight(l) ? " night" : "");
+const lineColor = (l) => (isNight(l) ? "#15171c" : l.type === "tram" ? "#c8102e" : "#1d4478");
 function progress(line) {
   const v = visitsOf(line.id);
   const done = line.stops.filter((s) => v[s]).length;
@@ -369,14 +446,24 @@ function navHtml(active) {
   const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}<span>${label}</span></a>`;
   return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Dane")}</nav>`;
 }
+function accChip() {
+  if (!loggedIn()) return "";
+  const n = pendingCount();
+  return `<button class="acc-chip" onclick="location.hash='#/konta'" aria-label="Konta">${active && active.role === "follower" ? "👁 " : ""}<span>${esc(active ? active.name : "Wybierz konto")}</span> ▾${n ? `<span class="dot-badge">${n}</span>` : ""}</button>`;
+}
+function roBanner() {
+  return readOnly() ? `<div class="ro-banner">👁 Podgląd konta <b>${esc(active.name)}</b> (${esc(active.ownerName || "")}): tylko do odczytu, bez dat.</div>` : "";
+}
 function header(title, opts = {}) {
-  return `<header class="top"><div class="top-row">${opts.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Wstecz">‹</button>` : ""}<h1>${title}</h1></div>${opts.extra || ""}</header>`;
+  return `<header class="top"><div class="top-row">${opts.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Wstecz">‹</button>` : ""}<h1>${title}</h1>${opts.back || opts.noChip ? "" : accChip()}</div>${opts.extra || ""}</header>${roBanner()}`;
 }
 
 // ================= Widoki =================
 function viewLines() {
   const counts = { tram: lineList("tram").length, bus: lineList("bus").length };
-  const tabs = `<div class="tabs">${["tram", "bus"].map((t) => `<button class="tab ${ui.tab === t ? "active" : ""}" onclick="setTab('${t}')">${TYPE_NAME[t]}${state.dataset ? `<span class="count">${counts[t]}</span>` : ""}</button>`).join("")}</div>`;
+  counts.archive = state.archive.lines.length + new Set(state.archive.stops.map((x) => x.lineId + "|" + x.archivedAt)).size;
+  const tabs = `<div class="tabs">${["tram", "bus", "archive"].map((t) => `<button class="tab ${ui.tab === t ? "active" : ""}" onclick="setTab('${t}')">${TAB_NAME[t]}${state.dataset ? `<span class="count">${counts[t]}</span>` : ""}</button>`).join("")}</div>`;
+  if (ui.tab === "archive") return header("Notes MPK", { extra: tabs }) + `<main>${archiveBody()}</main>` + nav("lines");
   let body;
   if (!state.dataset) {
     body = `<div class="empty"><h2>Brak danych o liniach</h2><p>Pobierz aktualną listę linii i przystanków z otwartych danych ZTP Kraków.</p><button class="btn" onclick="updateData()">Pobierz linie</button></div>`;
@@ -406,7 +493,7 @@ function lineCard(l, note, right) {
        <button class="rev-mini ${rev ? "on" : ""}" onclick="reverseFromCard(event, '${esc(l.id)}')" aria-label="Odwróć kolejność">
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></span>`;
   return `<div class="line-card" role="link" tabindex="0" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'">
-    <span class="badge ${l.type} ${full ? "full" : ""}">${esc(l.number)}</span>
+    <span class="badge ${cls(l)} ${full ? "full" : ""}">${esc(l.number)}</span>
     <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}
       <span class="bar" style="display:block"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></span>${note ? `<span class="line-note">${note}</span>` : ""}</span>
     ${side}</div>`;
@@ -433,7 +520,7 @@ function viewLine(id) {
     const on = !!v[s];
     return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
       <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}</span>
-      ${on ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
+      ${on && isDate(v[s]) ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
   }).join("");
   const first = order[0][0], last = order[order.length - 1][0];
   return header(`${l.type === "tram" ? "Tramwaj" : "Autobus"} ${esc(l.number)}`, { back: true }) + `<main>
@@ -499,7 +586,7 @@ function viewStop(name) {
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
   const card = (l) => {
     const at = visitsOf(l.id)[name];
-    const right = at ? `<span class="sc-state on"><span class="check-mini"></span><span>${fmtDay(at)}<br>${fmtTime(at)}</span></span>`
+    const right = at ? `<span class="sc-state on"><span class="check-mini"></span>${isDate(at) ? `<span>${fmtDay(at)}<br>${fmtTime(at)}</span>` : ""}</span>`
                      : `<span class="sc-state"><span class="check-mini"></span></span>`;
     return lineCard(l, null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
   };
@@ -522,7 +609,7 @@ function viewRidden() {
   if (ui.rSort === "recent") list.sort((a, b) => (a.last < b.last ? 1 : -1));
   const chip = (key, label, n) => `<button class="chip ${ui.rFilter === key ? "active" : ""}" onclick="setRidden('rFilter','${key}')">${label} <span>${n}</span></button>`;
   const sortBtn = (key, label) => `<button class="${ui.rSort === key ? "active" : ""}" onclick="setRidden('rSort','${key}')">${label}</button>`;
-  const card = (x) => lineCard(x.l, `ostatnio ${fmtDate(x.last)}`);
+  const card = (x) => lineCard(x.l, isDate(x.last) ? `ostatnio ${fmtDate(x.last)}` : null);
   let body;
   if (!all.length) {
     body = `<div class="empty"><h2>Jeszcze nic nie przejechałeś</h2><p>Linia pojawi się tutaj, gdy zaliczysz na niej pierwszy przystanek.</p></div>`;
@@ -561,7 +648,8 @@ function computeStats() {
     if (!l) continue;
     for (const stop in state.visits[id]) events.push({ l, stop, at: state.visits[id][stop] });
   }
-  events.sort((a, b) => (a.at < b.at ? 1 : -1));
+  const dated = events.filter((e) => isDate(e.at));
+  dated.sort((a, b) => (a.at < b.at ? 1 : -1));
   const near = lineList().map((l) => ({ l, p: progress(l) })).filter((x) => x.p.done && x.p.done < x.p.total)
     .sort((a, b) => b.p.pct - a.p.pct || (a.p.total - a.p.done) - (b.p.total - b.p.done)).slice(0, 5);
   const months = [];
@@ -570,13 +658,13 @@ function computeStats() {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     months.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString("pl-PL", { month: "short" }).replace(".", ""), n: 0 });
   }
-  for (const e of events) {
+  for (const e of dated) {
     const d = new Date(e.at);
     const m = months.find((x) => x.key === `${d.getFullYear()}-${d.getMonth()}`);
     if (m) m.n++;
   }
-  const days = new Set(events.map((e) => fmtDay(e.at)));
-  return { per, all, events, near, months, days: days.size };
+  const days = new Set(dated.map((e) => fmtDay(e.at)));
+  return { per, all, events: dated, hiddenDates: events.length > 0 && !dated.length, near, months, days: days.size };
 }
 
 function viewStats() {
@@ -595,8 +683,8 @@ function viewStats() {
   };
   const maxM = Math.max(1, ...s.months.map((m) => m.n));
   const months = `<div class="months">${s.months.map((m) => `<div class="m"><b>${m.n || ""}</b><i style="height:${(m.n / maxM) * 80}%"></i><span>${m.label}</span></div>`).join("")}</div>`;
-  const near = s.near.length ? s.near.map(({ l, p }) => `<button class="r" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'"><span class="badge mini ${l.type}">${esc(l.number)}</span><span class="t">${esc(l.from)} – ${esc(l.to)}</span><span class="d">brakuje ${p.total - p.done}</span></button>`).join("") : `<p>Zacznij zaliczać przystanki, a tu pojawią się linie najbliższe ukończenia.</p>`;
-  const recent = s.events.length ? s.events.slice(0, 10).map((e) => `<div class="r"><span class="badge mini ${e.l.type}">${esc(e.l.number)}</span><span class="t">${esc(e.stop)}</span><span class="d">${fmtDate(e.at)}</span></div>`).join("") : `<p>Brak zaliczonych przystanków.</p>`;
+  const near = s.near.length ? s.near.map(({ l, p }) => `<button class="r" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'"><span class="badge mini ${cls(l)}">${esc(l.number)}</span><span class="t">${esc(l.from)} – ${esc(l.to)}</span><span class="d">brakuje ${p.total - p.done}</span></button>`).join("") : `<p>Zacznij zaliczać przystanki, a tu pojawią się linie najbliższe ukończenia.</p>`;
+  const recent = s.hiddenDates ? `<p>Daty zaliczeń tego konta są ukryte dla obserwujących.</p>` : s.events.length ? s.events.slice(0, 10).map((e) => `<div class="r"><span class="badge mini ${cls(e.l)}">${esc(e.l.number)}</span><span class="t">${esc(e.stop)}</span><span class="d">${fmtDate(e.at)}</span></div>`).join("") : `<p>Brak zaliczonych przystanków.</p>`;
   return header("Statystyki") + `<main>
     <div class="hero">${ring}<div><div class="big">${s.all.done}</div><div class="sub">zaliczonych przystanków na liniach<br>z ${s.all.total} wszystkich</div></div></div>
     <div class="tiles">
@@ -612,7 +700,7 @@ function viewStats() {
   </main>` + nav("stats");
 }
 
-function viewArchive() {
+function archiveBody() {
   const A = state.archive;
   let body = "";
   if (!A.lines.length && !A.stops.length) {
@@ -621,7 +709,7 @@ function viewArchive() {
     if (A.lines.length) {
       body += `<div class="section-title">Zarchiwizowane linie</div>` + A.lines.slice().reverse().map((a) => {
         const done = a.stops.filter((s) => a.visits[s]).length;
-        return `<details class="arch"><summary><span class="badge archived ${a.type}">${esc(a.number)}</span>
+        return `<details class="arch"><summary><span class="badge archived ${cls(a)}">${esc(a.number)}</span>
           <span class="line-info"><span class="line-route"><b>${esc(a.from)}</b> – <b>${esc(a.to)}</b></span><div class="muted" style="font-size:12px">${a.reason === "replaced" ? "trasa zmieniona" : "linia zlikwidowana"} · ${fmtDay(a.archivedAt)}</div></span>
           <span class="line-count">${done}/${a.stops.length}</span></summary>
           <div class="inner rowlist">${a.stops.map((s) => `<div class="r"><span class="t">${a.visits[s] ? "✓ " : ""}${esc(s)}</span><span class="d">${a.visits[s] ? fmtDate(a.visits[s]) : ""}</span></div>`).join("")}</div></details>`;
@@ -633,33 +721,34 @@ function viewArchive() {
       body += `<div class="section-title">Przystanki usunięte z tras</div>` + Object.values(groups).reverse().map((g) => {
         const a = g[0];
         const done = g.filter((s) => s.visitedAt).length;
-        return `<details class="arch"><summary><span class="badge archived ${a.type}">${esc(a.number)}</span>
+        return `<details class="arch"><summary><span class="badge archived ${cls(a)}">${esc(a.number)}</span>
           <span class="line-info"><span class="line-route"><b>${g.length}</b> ${g.length === 1 ? "przystanek" : "przystanków"}</span><div class="muted" style="font-size:12px">zmiana trasy · ${fmtDay(a.archivedAt)}</div></span>
           <span class="line-count">${done}/${g.length}</span></summary>
           <div class="inner rowlist">${g.map((s) => `<div class="r"><span class="t">${s.visitedAt ? "✓ " : ""}${esc(s.stop)}</span><span class="d">${s.visitedAt ? fmtDate(s.visitedAt) : ""}</span></div>`).join("")}</div></details>`;
       }).join("");
     }
   }
-  return header("Archiwum", { back: true }) + `<main>${body}</main>` + nav("data");
+  return body;
 }
+function viewArchive() { ui.tab = "archive"; return viewLines(); }
 
 function viewData() {
   const d = state.dataset;
   return header("Dane") + `<main>
-    <button class="line-card" style="margin-top:4px" onclick="location.hash='#/archiwum'">
-      <span class="arch-ico">${ICON.archive}</span>
-      <span class="line-info"><b>Archiwum</b><span class="line-note" style="margin-top:2px">${state.archive.lines.length} ${plLines(state.archive.lines.length)}, ${state.archive.stops.length} usuniętych przystanków</span></span>
-      <span class="line-count">›</span></button>
     <div class="section-title">Linie i przystanki</div>
     <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
       <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie. Linie, które znikną lub zmienią trasę, trafią do archiwum razem z Twoimi zapisami.</p>
       <button class="btn block" onclick="updateData()">${d ? "Aktualizuj dane" : "Pobierz linie"}</button></div>
-    <div class="section-title">Synchronizacja</div>
-    ${syncCard()}
+    <div class="section-title">Konto</div>
+    <button class="line-card" onclick="location.hash='#/konta'">
+      <span class="avatar">${esc((auth.username || "?").slice(0, 1).toUpperCase())}</span>
+      <span class="line-info"><b>${esc(auth.username)}</b><span class="line-note" style="margin-top:2px">Aktywne konto: ${esc(active ? active.name : "brak")}${active && active.role !== "owner" ? ` (${ROLE_NAME[active.role]})` : ""}</span>
+      <span class="line-note" id="syncStatus">${syncStatusText()}</span></span>
+      <span class="line-count">${pendingCount() ? `<span class="dot-badge">${pendingCount()}</span>` : "›"}</span></button>
     <div class="section-title">Kopia zapasowa</div>
-    <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
+    <div class="card"><p>Zapisy aktywnego konta są przechowywane na serwerze i na tym urządzeniu. Kopia w pliku to dodatkowe zabezpieczenie. Import dodaje zapisy z kopii do aktywnego konta, niczego nie usuwa.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 2.1</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.0</p>
   </main>` + nav("data");
 }
 
@@ -679,6 +768,7 @@ function onSearch(v, now) {
 }
 
 function toggleStop(id, i) {
+  if (readOnly()) { showToast("To konto możesz tylko oglądać."); return; }
   const l = state.dataset.lines[id];
   const stop = l.stops[i];
   const prev = visitsOf(id)[stop];
@@ -740,6 +830,11 @@ function applyUpdate(newLines) {
   const now = new Date().toISOString();
   const fresh = {};
   for (const l of newLines) fresh[l.id] = l;
+  if (!canEdit()) { // podgląd cudzego konta: archiwum zrobi właściciel u siebie
+    const sum = { first: !state.dataset, added: state.dataset ? newLines.filter((l) => !state.dataset.lines[l.id]) : [], removed: [], replaced: [], changed: [] };
+    state.dataset = { fetchedAt: now, lines: fresh };
+    return sum;
+  }
   const sum = { first: !state.dataset, added: [], removed: [], replaced: [], changed: [] };
   if (state.dataset) {
     for (const old of Object.values(state.dataset.lines)) {
@@ -788,7 +883,7 @@ function showSummary(s) {
 }
 
 function exportData() {
-  const blob = new Blob([JSON.stringify({ app: "notes-mpk", exportedAt: new Date().toISOString(), ...state })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "notes-mpk", exportedAt: new Date().toISOString(), account: active ? active.name : null, dataset: state.dataset, ...accFields() })], { type: "application/json" });
   const a = document.createElement("a");
   const d = new Date();
   a.download = `notes-mpk-kopia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
@@ -808,18 +903,27 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
     modal(`<h2>Nieprawidłowy plik</h2><p class="muted">To nie jest kopia zapasowa Notes MPK.</p><div class="actions"><button class="btn" onclick="closeModal()">OK</button></div>`);
     return;
   }
+  if (!canEdit()) { showToast("To konto możesz tylko oglądać."); return; }
   const n = Object.values(data.visits).reduce((a, v) => a + Object.keys(v).length, 0);
-  const o = modal(`<h2>Przywrócić kopię?</h2><p class="muted">Kopia z ${data.exportedAt ? fmtDate(data.exportedAt) : "nieznanej daty"} zawiera ${n} zaliczonych przystanków. Obecne zapisy na tym telefonie zostaną zastąpione.</p>
-    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="doImport">Przywróć</button></div>`);
+  const o = modal(`<h2>Dodać zapisy z kopii?</h2><p class="muted">Kopia z ${data.exportedAt ? fmtDate(data.exportedAt) : "nieznanej daty"} zawiera ${n} zaliczonych przystanków. Zostaną dodane do konta <b>${esc(active ? active.name : "")}</b>. Nic nie zostanie usunięte.</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="doImport">Dodaj</button></div>`);
   o.querySelector("#doImport").onclick = () => {
-    state = Object.assign(EMPTY(), { dataset: data.dataset || null, visits: data.visits, archive: data.archive, reversed: data.reversed || {}, mod: data.mod || {}, revMod: data.revMod || {} });
-    save(); closeModal(); render(); showToast("Kopia przywrócona.");
+    if (!state.dataset && data.dataset) state.dataset = data.dataset;
+    let added = 0;
+    for (const [l, m] of Object.entries(data.visits || {})) for (const [st, t] of Object.entries(m || {})) {
+      if (!visitsOf(l)[st] && isDate(t)) { setVisit(l, st, t); added++; }
+    }
+    const seen = new Set(state.archive.stops.map((x) => [x.lineId, x.stop, x.visitedAt].join("#")));
+    for (const x of (data.archive && data.archive.stops) || []) if (!seen.has([x.lineId, x.stop, x.visitedAt].join("#"))) state.archive.stops.push(x);
+    const seenL = new Set(state.archive.lines.map((x) => [x.id, x.reason, (x.stops || []).join("|")].join("#")));
+    for (const x of (data.archive && data.archive.lines) || []) if (!seenL.has([x.id, x.reason, (x.stops || []).join("|")].join("#"))) state.archive.lines.push(x);
+    save(); closeModal(); render(); showToast(`Dodano ${added} zaliczonych przystanków.`);
   };
 });
 
 // ================= Mapa =================
 const KRAKOW = [50.0614, 19.9372];
-let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [];
+let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (leafletReady) return leafletReady;
@@ -843,13 +947,13 @@ function viewMap() {
     return header("Mapa") + `<main><div class="empty"><h2>Potrzebna aktualizacja danych</h2><p>Żeby pokazać linie na mapie, aplikacja musi pobrać położenie przystanków. Twoje zapisy zostaną bez zmian.</p><button class="btn" onclick="updateData()">Aktualizuj dane</button></div></main>` + nav("map");
   }
   return `<div class="map-wrap"><div id="map"></div>
-    <div class="map-search"><input id="mapq" type="search" placeholder="Szukaj linii, np. 52 albo Kurdwanów" autocomplete="off" oninput="mapSearch(this.value)" onfocus="mapSearch(this.value)">
+    <div class="map-search"><input id="mapq" type="search" placeholder="Szukaj linii lub przystanku" autocomplete="off" oninput="mapSearch(this.value)" onfocus="mapSearch(this.value)">
       <div id="mapResults" class="map-results"></div></div>
     <div id="mapMsg" class="map-msg"></div>
     <div id="mapCard"></div></div>` + nav("map");
 }
 function initMap() {
-  mapObj = null;
+  mapObj = null; stopMarker = null;
   loadLeaflet().then(() => {
     const el = document.getElementById("map");
     if (!el) return;
@@ -873,16 +977,52 @@ function mapSearch(v) {
   const all = lineList().filter((l) => l.coords);
   const byNum = all.filter((l) => norm(l.number).startsWith(q));
   const byStop = all.filter((l) => !byNum.includes(l) && l.stops.some((s) => norm(s).includes(q)));
-  const res = [...byNum, ...byStop].slice(0, 8);
-  box.innerHTML = res.length ? res.map((l) => `<button class="mr" onclick="pickMapLine('${esc(l.id)}')"><span class="badge mini ${l.type}">${esc(l.number)}</span><span class="mr-t">${esc(l.from)} – ${esc(l.to)}</span></button>`).join("")
+  const res = [...byNum, ...byStop].slice(0, 6);
+  const stopNames = [...stopIndex().keys()].filter((n) => norm(n).includes(q))
+    .sort((a, b) => (norm(a).startsWith(q) ? 0 : 1) - (norm(b).startsWith(q) ? 0 : 1) || a.localeCompare(b, "pl")).slice(0, 5);
+  const stopsHtml = stopNames.map((n) => `<button class="mr" onclick="pickMapStop(this.dataset.n)" data-n="${esc(n)}"><span class="mr-pin">${ICON.stops}</span><span class="mr-t"><b>${esc(n)}</b><span class="mr-sub">przystanek · ${stopIndex().get(n).length} ${plLines(stopIndex().get(n).length)}</span></span></button>`).join("");
+  const linesHtml = res.map((l) => `<button class="mr" onclick="pickMapLine('${esc(l.id)}')"><span class="badge mini ${cls(l)}">${esc(l.number)}</span><span class="mr-t">${esc(l.from)} – ${esc(l.to)}</span></button>`).join("");
+  box.innerHTML = stopsHtml || linesHtml
+    ? (stopsHtml ? `<div class="mr-h">Przystanki</div>${stopsHtml}` : "") + (linesHtml ? `<div class="mr-h">Linie</div>${linesHtml}` : "")
     : `<div class="mr muted">Nic nie znaleziono.</div>`;
 }
 function pickMapLine(id) {
   ui.mapLine = id;
+  if (mapObj) mapObj.closePopup();
   const q = document.getElementById("mapq");
   q.value = ""; q.blur();
   document.getElementById("mapResults").innerHTML = "";
   drawLine(id, true);
+}
+// położenie przystanku: średnia z linii, które się na nim zatrzymują
+function stopPos(name) {
+  let la = 0, lo = 0, n = 0;
+  for (const l of stopIndex().get(name) || []) {
+    const c = l.coords && l.coords[l.stops.indexOf(name)];
+    if (c) { la += c[0]; lo += c[1]; n++; }
+  }
+  return n ? [la / n, lo / n] : null;
+}
+function pickMapStop(name) {
+  const q = document.getElementById("mapq");
+  q.value = ""; q.blur();
+  document.getElementById("mapResults").innerHTML = "";
+  ui.mapStop = name;
+  const pos = stopPos(name);
+  if (!pos || !mapObj) { showToast("Brak położenia tego przystanku."); return; }
+  if (!ui.mapLine) { mapLayer.clearLayers(); document.getElementById("mapCard").innerHTML = ""; document.getElementById("mapMsg").innerHTML = ""; }
+  if (stopMarker) stopMarker.remove();
+  stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
+  stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
+  mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
+  stopMarker.openPopup();
+}
+function stopLinesPopup(name) {
+  const ls = (stopIndex().get(name) || []).slice().sort((a, b) => (a.type === b.type ? 0 : a.type === "tram" ? -1 : 1) || parseInt(a.number, 10) - parseInt(b.number, 10));
+  const done = ls.filter((l) => visitsOf(l.id)[name]).length;
+  return `<div class="pop"><b>${esc(name)}</b><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
+    <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
+    <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div></div>`;
 }
 function clearMapLine() {
   ui.mapLine = null;
@@ -894,8 +1034,8 @@ function stopPopup(id, i) {
   const l = state.dataset.lines[id];
   const st = l.stops[i];
   const at = visitsOf(id)[st];
-  return `<div class="pop"><b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}` : "Niezaliczony"}</div>
-    <button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button></div>`;
+  return `<div class="pop"><b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
+    ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
 }
 function decodePoly(str) {
   const pts = [];
@@ -925,7 +1065,7 @@ function lineSegments(l) {
 function drawLine(id, fit) {
   if (!mapObj) return;
   const l = state.dataset.lines[id];
-  const color = l.type === "tram" ? "#c8102e" : "#1d4478";
+  const color = lineColor(l);
   const v = visitsOf(id);
   mapLayer.clearLayers();
   mapMarkers = [];
@@ -954,12 +1094,13 @@ function drawLine(id, fit) {
   const p = progress(l);
   const rev = isRev(id);
   document.getElementById("mapCard").innerHTML = `<div class="map-card">
-    <span class="badge ${l.type}">${esc(l.number)}</span>
+    <span class="badge ${cls(l)}">${esc(l.number)}</span>
     <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}${exact ? "" : ` · trasa uproszczona${l.dirs ? "" : ", zaktualizuj dane"}`}</span></span>
     <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
     <button class="rev-mini" onclick="clearMapLine()" aria-label="Zamknij">×</button></span></div>`;
 }
 function mapToggle(id, i) {
+  if (readOnly()) { showToast("To konto możesz tylko oglądać."); return; }
   const l = state.dataset.lines[id];
   const st = l.stops[i];
   setVisit(id, st, visitsOf(id)[st] ? null : nowIso());
@@ -969,134 +1110,407 @@ function mapToggle(id, i) {
   if (mapMarkers[i]) mapMarkers[i].openPopup();
 }
 
-// ================= Synchronizacja =================
-const SYNC_KEY = "notes-mpk-sync";
-let sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })();
-const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} };
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const CODE_RE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
-function newCode() {
-  const r = crypto.getRandomValues(new Uint32Array(12));
-  const c = [...r].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
-  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+// ================= Konta użytkowników =================
+const AUTH_KEY = "notes-mpk-auth", ME_KEY = "notes-mpk-me", ACTIVE_KEY = "notes-mpk-active", ACC_PREFIX = "notes-mpk-acc-";
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let auth = lsGet(AUTH_KEY, null) || {};      // { token, username }
+let meInfo = lsGet(ME_KEY, null);            // odpowiedź serwera: konta, obserwowane, zaproszenia
+let active = lsGet(ACTIVE_KEY, null);        // { id, name, role, ownerName }
+const ROLE_NAME = { owner: "Twoje", editor: "edytujesz", follower: "obserwujesz" };
+const loggedIn = () => !!auth.token;
+const canEdit = () => !!active && (active.role === "owner" || active.role === "editor");
+const readOnly = () => !!active && active.role === "follower";
+const pendingCount = () => (meInfo ? meInfo.accounts.reduce((n, a) => n + a.requests.length, 0) + meInfo.invites.length : 0);
+
+async function api(action, body = {}) {
+  let res;
+  try {
+    res = await fetch("/api/u", { method: "POST", headers: { "Content-Type": "application/json", ...(auth.token ? { Authorization: "Bearer " + auth.token } : {}) }, body: JSON.stringify({ action, ...body }) });
+  } catch (e) { throw new Error("Brak połączenia z internetem."); }
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401 && auth.token && !["login", "register", "reset", "changePassword", "newRecoveryCode"].includes(action)) {
+    logoutLocal(); render(); showToast("Sesja wygasła. Zaloguj się ponownie.");
+  }
+  if (!res.ok) throw new Error(out.error || `Błąd serwera (${res.status})`);
+  return out;
 }
-const normCode = (v) => {
-  const c = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return c.length === 12 ? `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}` : c;
-};
-let syncTimer = null, syncBusy = false, syncAgain = false;
+const allAccessible = () => (meInfo ? [...meInfo.accounts, ...meInfo.editing, ...meInfo.following.filter((f) => f.role === "follower")] : []);
+async function refreshMe(quiet) {
+  if (!loggedIn()) return;
+  try {
+    meInfo = await api("me"); lsSet(ME_KEY, meInfo);
+    const all = allAccessible();
+    const cur = active && all.find((a) => a.id === active.id);
+    if (active && !cur) {
+      showToast(`Nie masz już dostępu do konta ${active.name}.`);
+      localStorage.removeItem(ACC_PREFIX + active.id);
+      active = null; lsSet(ACTIVE_KEY, null); setAccFields({});
+      if (all[0]) return activate(all[0]);
+    } else if (cur && (cur.role !== active.role || cur.name !== active.name)) {
+      active = { id: cur.id, name: cur.name, role: cur.role, ownerName: cur.ownerName }; lsSet(ACTIVE_KEY, active);
+    } else if (!active && all[0]) return activate(all[0]);
+    if (!quiet) refreshAfterSync(true);
+  } catch (e) {}
+}
+async function activate(acc) {
+  if (active) save(true);
+  active = { id: acc.id, name: acc.name, role: acc.role, ownerName: acc.ownerName };
+  lsSet(ACTIVE_KEY, active);
+  setAccFields(lsGet(ACC_PREFIX + acc.id, null));
+  if (canEdit()) reconcileArchive();
+  save(true);
+  render();
+  await runSync();
+}
+// Zapisy na przystankach, których nie ma już w aktualnych liniach, trafiają do archiwum.
+// Bierzemy tylko zaliczenia starsze niż pobrane linie, żeby nie ruszyć zapisów z urządzenia z nowszymi danymi.
+function reconcileArchive() {
+  if (!state.dataset) return false;
+  const fetched = state.dataset.fetchedAt, now = nowIso();
+  let changed = false;
+  for (const id of Object.keys(state.visits)) {
+    const l = state.dataset.lines[id];
+    const old = Object.entries(state.visits[id]).filter(([st, t]) => isDate(t) && t < fetched && !(l && l.stops.includes(st)));
+    if (!old.length) continue;
+    if (!l) state.archive.lines.push({ id, type: id.startsWith("T-") ? "tram" : "bus", number: id.slice(2), from: old[0][0], to: old[old.length - 1][0], stops: old.map((x) => x[0]), visits: Object.fromEntries(old), archivedAt: now, reason: "removed" });
+    else for (const [st, t] of old) state.archive.stops.push({ lineId: id, type: l.type, number: l.number, stop: st, visitedAt: t, archivedAt: now });
+    for (const [st] of old) setVisit(id, st, null);
+    changed = true;
+  }
+  return changed;
+}
+
+// ---------- synchronizacja aktywnego konta ----------
+let syncTimer = null, syncBusy = false, syncAgain = false, syncInfo = { state: null, last: null, error: null };
 function scheduleSync(delay = 1500) {
-  if (!sync.code) return;
+  if (!loggedIn() || !active) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, delay);
 }
 async function runSync(manual) {
-  if (!sync.code) return;
+  if (!loggedIn() || !active) return;
   if (syncBusy) { syncAgain = true; return; }
   syncBusy = true;
-  sync.state = "busy"; updateSyncBox();
+  const id = active.id;
+  syncInfo.state = "busy"; updateSyncBox();
   try {
-    const payload = { visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive };
-    const res = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: sync.code, data: payload }) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out.data) throw new Error(out.error || `Błąd serwera (${res.status})`);
-    const before = JSON.stringify(payload);
-    Object.assign(state, { visits: out.data.visits || {}, mod: out.data.mod || {}, reversed: out.data.reversed || {}, revMod: out.data.revMod || {}, archive: out.data.archive || { lines: [], stops: [] } });
-    save(true);
-    sync.last = new Date().toISOString(); sync.error = null; sync.state = "ok";
-    saveSyncCfg();
-    if (JSON.stringify({ visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive }) !== before) refreshAfterSync();
+    const before = JSON.stringify(accFields());
+    const out = canEdit() ? await api("sync", { id, data: accFields() }) : await api("getData", { id });
+    if (!active || active.id !== id) return;
+    if (out.role && out.role !== active.role) { active.role = out.role; lsSet(ACTIVE_KEY, active); }
+    if (out.data) {
+      if (active.role === "follower") setAccFields({ ...out.data, reversed: state.reversed, revMod: state.revMod }); // odwracanie to Twoje ustawienie widoku
+      else setAccFields(out.data);
+      save(true);
+    }
+    syncInfo = { state: "ok", last: nowIso(), error: null };
+    if (JSON.stringify(accFields()) !== before) refreshAfterSync();
     if (manual) showToast("Zsynchronizowano.");
   } catch (e) {
-    sync.error = navigator.onLine === false ? "Brak internetu. Zmiany wyślą się później." : String(e.message || e);
-    sync.state = "error"; saveSyncCfg();
-    if (manual) showToast(sync.error);
+    syncInfo = { ...syncInfo, state: "error", error: navigator.onLine === false ? "Brak internetu. Zmiany wyślą się później." : String(e.message || e) };
+    if (manual) showToast(syncInfo.error);
+    if (/dostępu|oglądać/.test(syncInfo.error)) refreshMe();
   } finally {
     syncBusy = false;
     updateSyncBox();
     if (syncAgain) { syncAgain = false; scheduleSync(300); }
   }
 }
-function refreshAfterSync() {
+function refreshAfterSync(force) {
+  if (!loggedIn()) return;
   const h = location.hash;
-  if (h === "#/mapa") { if (ui.mapLine && mapObj && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, false); return; }
+  if (h === "#/mapa") { if (ui.mapLine && mapObj && state.dataset && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, false); return; }
+  if (document.querySelector(".overlay")) return;
   if (document.activeElement && document.activeElement.tagName === "INPUT") return; // nie przeszkadzaj w pisaniu
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }
 function syncStatusText() {
-  if (sync.state === "busy") return "Synchronizuję…";
-  if (sync.error) return `⚠️ ${esc(sync.error)}`;
-  if (sync.last) return `Ostatnia synchronizacja: ${fmtDate(sync.last)}`;
-  return "Jeszcze nie zsynchronizowano.";
+  if (syncInfo.state === "busy") return "Synchronizuję…";
+  if (syncInfo.error) return `⚠️ ${esc(syncInfo.error)}`;
+  if (syncInfo.last) return `Zsynchronizowano ${fmtTime(syncInfo.last)}`;
+  return "";
 }
 function updateSyncBox() { const el = document.getElementById("syncStatus"); if (el) el.innerHTML = syncStatusText(); }
-function syncCard() {
-  if (!sync.code) {
-    return `<div class="card"><p>Połącz telefon i komputer, żeby zapisy były takie same na obu urządzeniach. Zmiany z obu urządzeń się łączą, nic nie zostanie nadpisane.</p>
-      <div style="display:flex; gap:8px"><button class="btn block" onclick="startNewSync()">Utwórz kod</button><button class="btn secondary block" onclick="askSyncCode()">Mam już kod</button></div></div>`;
+
+// ---------- logowanie, rejestracja, reset hasła ----------
+function viewAuth() {
+  const m = ui.authMode || "register";
+  const legacy = legacyCount();
+  const tabs = `<div class="auth-tabs"><button class="${m === "register" ? "on" : ""}" onclick="setAuthMode('register')">Załóż konto</button><button class="${m === "login" ? "on" : ""}" onclick="setAuthMode('login')">Zaloguj się</button></div>`;
+  let form;
+  if (m === "register") {
+    form = `${legacy ? `<div class="auth-info">Twój dotychczasowy postęp (<b>${legacy}</b> zaliczonych przystanków) przejdzie na pierwsze konto. Nic nie przepadnie.</div>` : ""}
+      <label>Nazwa użytkownika<input id="au" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="np. marek_krk"></label>
+      <label>Hasło<input id="ap" type="password" autocomplete="new-password" placeholder="co najmniej 6 znaków"></label>
+      <label>Powtórz hasło<input id="ap2" type="password" autocomplete="new-password"></label>
+      <label>Nazwa pierwszego konta <span class="muted">(widoczna dla innych, możesz zostawić puste)</span><input id="aa" placeholder="taka jak nazwa użytkownika"></label>
+      <button class="btn block" id="authGo" onclick="doRegister()">Załóż konto</button>`;
+  } else if (m === "login") {
+    form = `<label>Nazwa użytkownika<input id="au" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+      <label>Hasło<input id="ap" type="password" autocomplete="current-password"></label>
+      <button class="btn block" id="authGo" onclick="doLogin()">Zaloguj się</button>
+      <button class="linkbtn" style="color:var(--navy)" onclick="setAuthMode('reset')">Nie pamiętam hasła</button>`;
+  } else {
+    form = `<div class="auth-info">Wpisz kod reaktywacyjny, który aplikacja pokazała przy zakładaniu konta, i ustaw nowe hasło.</div>
+      <label>Nazwa użytkownika<input id="au" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+      <label>Kod reaktywacyjny<input id="ar" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase; letter-spacing:1px"></label>
+      <label>Nowe hasło<input id="ap" type="password" autocomplete="new-password" placeholder="co najmniej 6 znaków"></label>
+      <button class="btn block" id="authGo" onclick="doReset()">Ustaw nowe hasło</button>
+      <button class="linkbtn" style="color:var(--navy)" onclick="setAuthMode('login')">Wróć do logowania</button>`;
   }
-  return `<div class="card"><p>Kod synchronizacji tego urządzenia:</p>
-    <div class="sync-code">${esc(sync.code)}</div>
-    <p id="syncStatus" class="sync-status">${syncStatusText()}</p>
-    <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="runSync(true)">Synchronizuj teraz</button><button class="btn secondary block" onclick="showSyncQr()">Pokaż kod QR</button></div>
-    <p style="margin-top:12px">Na drugim urządzeniu otwórz <b>Dane → Synchronizacja → Mam już kod</b> i wpisz ten kod. Nikomu go nie pokazuj: kto ma kod, widzi i zmienia Twoje zapisy.</p>
-    <button class="linkbtn" onclick="stopSync()">Wyłącz synchronizację na tym urządzeniu</button></div>`;
+  return `<div class="auth"><div class="auth-logo"><img src="icon-192.png" alt=""><h1>Notes MPK</h1><p>Twoje zaliczone linie i przystanki w Krakowie</p></div>
+    <div class="auth-card">${m === "reset" ? "<h2>Nowe hasło</h2>" : tabs}${form}<p id="authErr" class="auth-err"></p></div></div>`;
 }
-function enableSync(code) {
-  sync = { code, last: null, error: null };
-  saveSyncCfg();
-  closeModal(); render();
-  runSync(true);
+function setAuthMode(m) { ui.authMode = m; render(); }
+const val = (id) => (document.getElementById(id) || {}).value || "";
+function authError(msg) { const e = document.getElementById("authErr"); if (e) e.textContent = msg; const b = document.getElementById("authGo"); if (b) b.disabled = false; }
+function authBusy() { const b = document.getElementById("authGo"); if (b) b.disabled = true; authError(""); }
+async function legacyWithOldSync() {
+  // zapisy z dawnej synchronizacji kodem: dociągnij je przed przeniesieniem na konto
+  const old = lsGet("notes-mpk-sync", null);
+  if (!old || !old.code || !legacyData) return legacyData;
+  try {
+    const res = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: old.code, data: legacyData }) });
+    const out = await res.json();
+    if (res.ok && out.data) return out.data;
+  } catch (e) {}
+  return legacyData;
 }
-function startNewSync() { enableSync(newCode()); }
-function askSyncCode(prefill) {
-  const o = modal(`<h2>Połącz z kodem</h2><p class="muted">Wpisz kod z drugiego urządzenia (Dane → Synchronizacja). Zapisy z obu urządzeń zostaną połączone.</p>
-    <input id="syncInput" class="search" style="text-transform:uppercase; letter-spacing:1px; text-align:center; font-weight:700" placeholder="XXXX-XXXX-XXXX" value="${esc(prefill || "")}" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <p id="syncErr" class="muted" style="color:#c8102e; min-height:1em; margin:0"></p>
-    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="syncGo">Połącz</button></div>`);
-  const go = () => {
-    const c = normCode(o.querySelector("#syncInput").value);
-    if (!CODE_RE.test(c)) { o.querySelector("#syncErr").textContent = "Kod ma 12 znaków, np. K7PM-WX3R-9TQA."; return; }
-    enableSync(c);
+async function doRegister() {
+  const username = val("au").trim(), pw = val("ap");
+  if (pw !== val("ap2")) return authError("Hasła się różnią.");
+  authBusy();
+  try {
+    const data = legacyCount() || lsGet("notes-mpk-sync", null) ? await legacyWithOldSync() : null;
+    const out = await api("register", { username, password: pw, accountName: val("aa").trim() || username, data });
+    auth = { token: out.token, username }; lsSet(AUTH_KEY, auth);
+    await refreshMe(true);
+    const acc = meInfo && meInfo.accounts.find((a) => a.id === out.accountId);
+    if (acc) { localStorage.removeItem("notes-mpk-sync"); await activate(acc); }
+    else render();
+    showRecovery(out.recoveryCode, true, () => { if (!acc) askFirstAccount(out.accountError, data); });
+  } catch (e) { authError(e.message); }
+}
+function askFirstAccount(err, data) {
+  const o = modal(`<h2>Nazwij swoje konto</h2><p class="muted">${esc(err || "")} Konto to Twój notes z postępem, widoczny pod tą nazwą dla innych.</p>
+    <input id="fa" class="search" placeholder="Nazwa konta"><p id="faErr" class="auth-err"></p>
+    <div class="actions"><button class="btn" id="faGo">Utwórz konto</button></div>`);
+  o.querySelector("#faGo").onclick = async () => {
+    try {
+      const out = await api("createAccount", { name: o.querySelector("#fa").value, data });
+      meInfo = out.me; lsSet(ME_KEY, meInfo);
+      localStorage.removeItem("notes-mpk-sync");
+      closeModal();
+      await activate(meInfo.accounts.find((a) => a.id === out.id));
+    } catch (e) { o.querySelector("#faErr").textContent = e.message; }
   };
-  o.querySelector("#syncGo").onclick = go;
-  o.querySelector("#syncInput").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-  setTimeout(() => o.querySelector("#syncInput").focus(), 50);
 }
-function stopSync() {
-  const o = modal(`<h2>Wyłączyć synchronizację?</h2><p class="muted">Zapisy na tym urządzeniu zostaną, ale przestaną się łączyć z drugim urządzeniem. Kod możesz wpisać ponownie w każdej chwili.</p>
-    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="stopGo">Wyłącz</button></div>`);
-  o.querySelector("#stopGo").onclick = () => { sync = {}; saveSyncCfg(); closeModal(); render(); };
+async function afterLogin(token, username) {
+  auth = { token, username }; lsSet(AUTH_KEY, auth);
+  active = null; lsSet(ACTIVE_KEY, null);
+  await refreshMe(true);
+  const own = meInfo ? meInfo.accounts : [];
+  if (!own.length && !allAccessible().length) { render(); askFirstAccount("", legacyCount() ? legacyData : null); return; }
+  if (!active) { const first = own[0] || allAccessible()[0]; await activate(first); }
+  if (legacyCount() && own.length) {
+    const o = modal(`<h2>Zapisy z tego urządzenia</h2><p class="muted">Na tym urządzeniu jest ${legacyCount()} zaliczonych przystanków sprzed wprowadzenia kont. Do którego konta je dodać?</p>
+      <select id="lgAcc" class="search">${own.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select>
+      <div class="actions"><button class="btn secondary" id="lgNo">Pomiń</button><button class="btn" id="lgYes">Dodaj</button></div>
+      <p class="muted" style="font-size:12px">„Pomiń” usunie te zapisy z tego urządzenia.</p>`);
+    o.querySelector("#lgYes").onclick = async () => {
+      const id = o.querySelector("#lgAcc").value;
+      try { await api("sync", { id, data: await legacyWithOldSync() }); localStorage.removeItem("notes-mpk-sync"); closeModal(); await activate(own.find((a) => a.id === id)); showToast("Zapisy dodane."); }
+      catch (e) { showToast(e.message); }
+    };
+    o.querySelector("#lgNo").onclick = () => { closeModal(); save(true); };
+  }
 }
-let qrReady = null;
-function showSyncQr() {
-  const link = `${location.origin}${location.pathname}#/sync/${sync.code}`;
-  const o = modal(`<h2>Kod QR</h2><p class="muted">Zeskanuj aparatem drugiego telefonu. Otworzy się aplikacja z gotowym kodem.</p>
-    <div id="qrBox" class="qr-box"><div class="spinner"></div></div><div class="sync-code" style="margin-top:10px">${esc(sync.code)}</div>
-    <p class="muted" style="font-size:13px">Na iPhonie zainstalowana aplikacja ma osobną pamięć od Safari, więc tam pewniej jest wpisać kod ręcznie w zainstalowanej aplikacji.</p>
-    <div class="actions"><button class="btn" onclick="closeModal()">Zamknij</button></div>`);
-  qrReady ||= new Promise((ok, fail) => {
-    const js = document.createElement("script");
-    js.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
-    js.onload = ok; js.onerror = () => { qrReady = null; fail(); };
-    document.head.appendChild(js);
-  });
-  qrReady.then(() => {
-    const box = o.querySelector("#qrBox"); box.innerHTML = "";
-    new QRCode(box, { text: link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-  }).catch(() => { o.querySelector("#qrBox").innerHTML = `<p class="muted">Nie udało się wczytać kodu QR. Wpisz kod ręcznie.</p>`; });
+async function doLogin() {
+  authBusy();
+  try { const out = await api("login", { username: val("au"), password: val("ap") }); await afterLogin(out.token, val("au").trim()); }
+  catch (e) { authError(e.message); }
 }
-function checkSyncLink() {
-  const m = location.hash.match(/^#\/sync\/([A-Za-z0-9-]+)$/);
-  if (!m) return false;
-  const code = normCode(m[1]);
-  history.replaceState(null, "", location.pathname + "#/dane");
-  render();
-  if (CODE_RE.test(code) && code !== sync.code) askSyncCode(code);
-  return true;
+async function doReset() {
+  authBusy();
+  try {
+    const username = val("au").trim();
+    const out = await api("reset", { username, recoveryCode: val("ar"), newPassword: val("ap") });
+    await afterLogin(out.token, username);
+    showRecovery(out.recoveryCode, false);
+  } catch (e) { authError(e.message); }
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
+function showRecovery(code, first, then) {
+  const o = modal(`<h2>${first ? "Twój kod reaktywacyjny" : "Nowy kod reaktywacyjny"}</h2>
+    <p class="muted">Zapisz go w bezpiecznym miejscu (np. zrób zrzut ekranu). Tylko dzięki niemu ustawisz nowe hasło, gdy zapomnisz obecnego. Aplikacja nie pokaże go ponownie${first ? "" : ", a poprzedni kod przestał działać"}.</p>
+    <div class="sync-code">${esc(code)}</div>
+    <button class="btn secondary block" id="rcCopy">Kopiuj kod</button>
+    <label class="chk"><input type="checkbox" id="rcOk"> Zapisałem kod</label>
+    <div class="actions"><button class="btn" id="rcDone" disabled>Gotowe</button></div>`);
+  o.querySelector("#rcCopy").onclick = () => { navigator.clipboard?.writeText(code).then(() => showToast("Skopiowano."), () => {}); };
+  o.querySelector("#rcOk").onchange = (e) => { o.querySelector("#rcDone").disabled = !e.target.checked; };
+  o.querySelector("#rcDone").onclick = () => { closeModal(); if (then) then(); };
+}
+function logoutLocal() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith(ACC_PREFIX)) localStorage.removeItem(k);
+  auth = {}; meInfo = null; active = null;
+  lsSet(AUTH_KEY, null); lsSet(ME_KEY, null); lsSet(ACTIVE_KEY, null);
+  setAccFields({});
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, dataset: state.dataset, migrated: true })); } catch (e) {}
+  ui.authMode = "login";
+}
+async function logout() {
+  const o = modal(`<h2>Wylogować się?</h2><p class="muted">Twoje zapisy są na serwerze. Po ponownym zalogowaniu wrócą na to urządzenie.</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="loGo">Wyloguj</button></div>`);
+  o.querySelector("#loGo").onclick = async () => {
+    await runSync().catch(() => {});
+    api("logout").catch(() => {});
+    closeModal(); logoutLocal(); location.hash = "#/"; render();
+  };
+}
+
+// ---------- strona kont ----------
+async function accAction(action, body, msg) {
+  try {
+    const out = await api(action, body);
+    if (out.me) { meInfo = out.me; lsSet(ME_KEY, meInfo); }
+    await refreshMe(true);
+    render();
+    if (msg) showToast(msg);
+    return out;
+  } catch (e) { showToast(e.message); }
+}
+function accRow(a, role) {
+  const on = active && active.id === a.id;
+  return `<button class="acc-row ${on ? "on" : ""}" onclick="pickAccount('${esc(a.id)}')">
+    <span class="avatar ${role}">${role === "follower" ? "👁" : esc(a.name.slice(0, 1).toUpperCase())}</span>
+    <span class="line-info"><b>${esc(a.name)}</b><span class="line-note" style="margin-top:2px">${role === "owner" ? "Twoje konto" : `${esc(a.ownerName)} · ${ROLE_NAME[role]}`}</span></span>
+    <span class="acc-check">${on ? "✓" : ""}</span></button>`;
+}
+async function pickAccount(id) {
+  const a = allAccessible().find((x) => x.id === id);
+  if (!a) return;
+  await activate(a);
+  showToast(`Aktywne konto: ${a.name}`);
+}
+function person(p, buttons) {
+  return `<div class="person"><span class="avatar small">${esc(p.name.slice(0, 1).toUpperCase())}</span><span class="pname">${esc(p.name)}</span><span class="pbtns">${buttons}</span></div>`;
+}
+function ownAccountBox(a) {
+  const id = esc(a.id);
+  const btn = (label, action, uid, cls2 = "") => `<button class="mini-btn ${cls2}" onclick="accAction('${action}', { id: '${id}', uid: '${esc(uid)}' })">${label}</button>`;
+  const isEditor = (uid) => a.editors.some((e) => e.uid === uid), isInvited = (uid) => a.invites.some((e) => e.uid === uid);
+  return `<details class="arch" ${a.requests.length ? "open" : ""}><summary><span class="avatar owner">${esc(a.name.slice(0, 1).toUpperCase())}</span>
+      <span class="line-info"><b>${esc(a.name)}</b><span class="line-note" style="margin-top:2px">${a.followers.length} obserwujących · ${a.editors.length} edytorów</span></span>
+      ${a.requests.length ? `<span class="dot-badge">${a.requests.length}</span>` : `<span class="line-count">›</span>`}</summary>
+    <div class="inner">
+      ${a.requests.length ? `<div class="sub-h">Prośby o obserwowanie</div>${a.requests.map((p) => person(p, btn("Akceptuj", "approve", p.uid, "ok") + btn("Odrzuć", "reject", p.uid))).join("")}` : ""}
+      <div class="sub-h">Obserwujący</div>
+      ${a.followers.length ? a.followers.map((p) => person(p,
+        (isEditor(p.uid) ? `<span class="tag">edytor</span>` + btn("Odbierz edycję", "removeEditor", p.uid)
+          : isInvited(p.uid) ? `<span class="tag">zaproszony</span>` + btn("Anuluj", "uninvite", p.uid)
+          : btn("Zaproś do edycji", "invite", p.uid)) + btn("Usuń", "removeFollower", p.uid, "warn"))).join("")
+        : `<p class="muted" style="font-size:13px">Nikt jeszcze nie obserwuje tego konta. Inni znajdą je w wyszukiwarce po nazwie.</p>`}
+      <button class="linkbtn" onclick="deleteAccount('${id}')">Usuń to konto</button>
+    </div></details>`;
+}
+function viewAccounts() {
+  if (!meInfo) { refreshMe(); return header("Konta", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
+  const own = meInfo.accounts, editing = meInfo.editing, following = meInfo.following.filter((f) => f.role === "follower");
+  const results = ui.accResults;
+  const statusBtn = (r) => r.status === "mine" ? `<span class="tag">Twoje</span>`
+    : r.status === "following" ? `<span class="tag">obserwujesz</span>`
+    : r.status === "requested" ? `<button class="mini-btn" onclick="accSearchAction('cancelRequest','${esc(r.id)}')">Anuluj prośbę</button>`
+    : `<button class="mini-btn ok" onclick="accSearchAction('requestFollow','${esc(r.id)}')">Obserwuj</button>`;
+  return header("Konta", { back: true }) + `<main>
+    <div class="card me-card"><span class="avatar">${esc(meInfo.user.username.slice(0, 1).toUpperCase())}</span>
+      <span class="line-info"><b>${esc(meInfo.user.username)}</b><span class="line-note" id="syncStatus" style="margin-top:2px">${syncStatusText() || "Zalogowano"}</span></span>
+      <button class="mini-btn" onclick="logout()">Wyloguj</button></div>
+
+    ${meInfo.invites.length ? `<div class="section-title">Zaproszenia do edycji</div><div class="card">${meInfo.invites.map((a) => `<div class="person"><span class="avatar small owner">${esc(a.name.slice(0, 1).toUpperCase())}</span><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)})</span></span><span class="pbtns"><button class="mini-btn ok" onclick="accAction('acceptInvite', { id: '${esc(a.id)}' }, 'Możesz teraz edytować to konto.')">Przyjmij</button><button class="mini-btn" onclick="accAction('declineInvite', { id: '${esc(a.id)}' })">Odrzuć</button></span></div>`).join("")}</div>` : ""}
+
+    <div class="section-title">Wybierz aktywne konto</div>
+    <div class="acc-list">
+      ${own.map((a) => accRow(a, "owner")).join("")}
+      ${editing.map((a) => accRow(a, "editor")).join("")}
+      ${following.map((a) => accRow(a, "follower")).join("")}
+    </div>
+    ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
+
+    <div class="section-title">Znajdź i obserwuj</div>
+    <div class="card"><input class="search" id="accq" type="search" placeholder="Nazwa konta (początek nazwy)" value="${esc(ui.accQuery || "")}" onkeydown="if(event.key==='Enter') searchAccounts()" autocomplete="off" style="margin-bottom:8px">
+      <button class="btn block" onclick="searchAccounts()">Szukaj</button>
+      ${results ? (results.length ? results.map((r) => `<div class="person"><span class="avatar small">${esc(r.name.slice(0, 1).toUpperCase())}</span><span class="pname"><b>${esc(r.name)}</b> <span class="muted">(${esc(r.ownerName)})</span></span><span class="pbtns">${statusBtn(r)}</span></div>`).join("") : `<p class="muted" style="margin-top:10px">Nie znaleziono kont o takiej nazwie.</p>`) : ""}
+      ${meInfo.requested.length ? `<div class="sub-h">Wysłane prośby</div>${meInfo.requested.map((a) => `<div class="person"><span class="avatar small">${esc(a.name.slice(0, 1).toUpperCase())}</span><span class="pname">${esc(a.name)} <span class="muted">czeka na zgodę</span></span><span class="pbtns"><button class="mini-btn" onclick="accAction('cancelRequest', { id: '${esc(a.id)}' })">Anuluj</button></span></div>`).join("")}` : ""}
+    </div>
+
+    ${own.length ? `<div class="section-title">Twoje konta: obserwujący i edytorzy</div>${own.map(ownAccountBox).join("")}` : ""}
+
+    ${editing.length + following.length ? `<div class="section-title">Cudze konta</div><div class="card">${[...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])].map(([a, r]) => `<div class="person"><span class="avatar small ${r}">${r === "follower" ? "👁" : "✎"}</span><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}, ${ROLE_NAME[r]})</span></span><span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>` : ""}
+
+    <div class="section-title">Bezpieczeństwo</div>
+    <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div></div>
+  </main>` + nav("data");
+}
+async function searchAccounts() {
+  ui.accQuery = val("accq");
+  if (!ui.accQuery.trim()) return;
+  try { ui.accResults = (await api("search", { q: ui.accQuery })).results; render(); }
+  catch (e) { showToast(e.message); }
+}
+async function accSearchAction(action, id) {
+  await accAction(action, { id }, action === "requestFollow" ? "Prośba wysłana. Właściciel musi ją zaakceptować." : null);
+  if (ui.accQuery) { try { ui.accResults = (await api("search", { q: ui.accQuery })).results; render(); } catch (e) {} }
+}
+function newAccount() {
+  const o = modal(`<h2>Nowe konto</h2><p class="muted">Każde konto to osobny notes z własnym postępem, zaczyna od zera. Nazwa jest widoczna dla innych i musi być unikalna.</p>
+    <input id="na" class="search" placeholder="Nazwa konta"><p id="naErr" class="auth-err"></p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="naGo">Utwórz</button></div>`);
+  setTimeout(() => o.querySelector("#na").focus(), 50);
+  o.querySelector("#naGo").onclick = async () => {
+    try {
+      const out = await api("createAccount", { name: o.querySelector("#na").value });
+      meInfo = out.me; lsSet(ME_KEY, meInfo); closeModal();
+      await activate(meInfo.accounts.find((a) => a.id === out.id));
+      showToast("Konto utworzone i ustawione jako aktywne.");
+    } catch (e) { o.querySelector("#naErr").textContent = e.message; }
+  };
+}
+function deleteAccount(id) {
+  const a = meInfo.accounts.find((x) => x.id === id);
+  const o = modal(`<h2>Usunąć konto ${esc(a.name)}?</h2><p class="muted">Cały postęp tego konta zostanie trwale usunięty, także u obserwujących i edytorów. Tego nie da się cofnąć.</p>
+    <label class="chk"><input type="checkbox" id="delOk"> Rozumiem, usuń na zawsze</label>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn warn-btn" id="delGo" disabled>Usuń</button></div>`);
+  o.querySelector("#delOk").onchange = (e) => { o.querySelector("#delGo").disabled = !e.target.checked; };
+  o.querySelector("#delGo").onclick = async () => {
+    closeModal();
+    if (active && active.id === id) { localStorage.removeItem(ACC_PREFIX + id); active = null; lsSet(ACTIVE_KEY, null); setAccFields({}); }
+    await accAction("deleteAccount", { id }, "Konto usunięte.");
+  };
+}
+function changePassword() {
+  const o = modal(`<h2>Zmień hasło</h2>
+    <input id="cpo" class="search" type="password" placeholder="Obecne hasło" autocomplete="current-password">
+    <input id="cpn" class="search" type="password" placeholder="Nowe hasło (min. 6 znaków)" autocomplete="new-password">
+    <p id="cpErr" class="auth-err"></p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="cpGo">Zmień</button></div>`);
+  o.querySelector("#cpGo").onclick = async () => {
+    try { await api("changePassword", { oldPassword: o.querySelector("#cpo").value, newPassword: o.querySelector("#cpn").value }); closeModal(); showToast("Hasło zmienione."); }
+    catch (e) { o.querySelector("#cpErr").textContent = e.message; }
+  };
+}
+function regenRecovery() {
+  const o = modal(`<h2>Nowy kod reaktywacyjny</h2><p class="muted">Poprzedni kod przestanie działać. Podaj hasło, żeby potwierdzić.</p>
+    <input id="rgp" class="search" type="password" placeholder="Hasło" autocomplete="current-password"><p id="rgErr" class="auth-err"></p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn" id="rgGo">Wygeneruj</button></div>`);
+  o.querySelector("#rgGo").onclick = async () => {
+    try { const out = await api("newRecoveryCode", { password: o.querySelector("#rgp").value }); closeModal(); showRecovery(out.recoveryCode, false); }
+    catch (e) { o.querySelector("#rgErr").textContent = e.message; }
+  };
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && loggedIn()) { scheduleSync(300); refreshMe(); } });
 window.addEventListener("online", () => scheduleSync(300));
+setInterval(() => { if (loggedIn() && document.visibilityState === "visible") refreshMe(); }, 60000);
 
 // ================= Instalacja na telefonie =================
 let deferredInstall = null;
@@ -1140,6 +1554,7 @@ window.addEventListener("appinstalled", () => { deferredInstall = null; rerender
 // ================= Routing =================
 function render() {
   const h = location.hash || "#/";
+  if (!loggedIn()) { $app.innerHTML = viewAuth(); document.body.classList.remove("on-map"); return; }
   let html;
   if (h.startsWith("#/linia/")) html = viewLine(decodeURIComponent(h.slice(8)));
   else if (h === "#/przejechane") html = viewRidden();
@@ -1149,6 +1564,7 @@ function render() {
   else if (h === "#/archiwum") html = viewArchive();
   else if (h === "#/mapa") html = viewMap();
   else if (h === "#/dane") html = viewData();
+  else if (h === "#/konta") html = viewAccounts();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
   document.body.classList.toggle("on-map", h === "#/mapa");
@@ -1166,10 +1582,13 @@ window.addEventListener("hashchange", () => {
   lastHash = location.hash;
   const focusing = !!ui.focusStop;
   render();
+  if (location.hash === "#/konta") refreshMe();
   if (!focusing) window.scrollTo(0, isList(location.hash) ? (ui.listYs || {})[location.hash || "#/"] || 0 : 0);
 });
-if (!checkSyncLink()) render();
-scheduleSync(500);
+if (location.hash.startsWith("#/sync/")) history.replaceState(null, "", location.pathname + "#/");
+if (loggedIn() && active) { setAccFields(lsGet(ACC_PREFIX + active.id, null)); if (canEdit() && reconcileArchive()) save(true); }
+render();
+if (loggedIn()) { refreshMe(); scheduleSync(500); }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
