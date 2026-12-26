@@ -123,6 +123,35 @@
   .rev-mini { width: 32px; height: 28px; display: grid; place-items: center; background: #f1efe9; border: 1px solid var(--line); border-radius: 8px; color: var(--navy); cursor: pointer; padding: 0; }
   .rev-mini svg { width: 16px; height: 16px; }
   .rev-mini.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .map-wrap { position: relative; height: calc(100vh - var(--nav-h) - var(--safe-t)); height: calc(100dvh - var(--nav-h) - var(--safe-t)); }
+  #map { position: absolute; inset: 0; z-index: 0; background: #e8e4dc; }
+  body.on-map { overflow: hidden; }
+  body.on-map .toast { bottom: calc(120px + var(--safe-b)); }
+  .map-search { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 10; max-width: 520px; margin: 0 auto; }
+  .map-search input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); font-size: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.15); outline: none; background: #fff; }
+  .map-results { margin-top: 6px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .map-results:empty { display: none; }
+  .mr { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; cursor: pointer; font-size: 14px; }
+  .mr:last-child { border-bottom: 0; }
+  .mr .badge.mini { min-width: 40px; height: 28px; font-size: 14px; border-radius: 7px; }
+  .mr-t { flex: 1; min-width: 0; }
+  .map-msg { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; text-align: center; }
+  .map-msg span { display: inline-block; background: rgba(255,255,255,.95); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  .map-msg:empty { display: none; }
+  .map-card { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; max-width: 520px; margin: 0 auto;
+    display: flex; align-items: center; gap: 12px; background: #fff; border-radius: var(--radius); padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .map-card-btns { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  .map-card-btns .rev-mini { font-size: 17px; font-weight: 700; }
+  .pop { text-align: center; font-family: inherit; }
+  .pop b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .pop-s { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .pop-s.on { color: var(--done); font-weight: 600; }
+  .pop .btn { padding: 8px 16px; font-size: 14px; width: 100%; }
+  .leaflet-popup-content { margin: 12px 14px; }
+  .leaflet-control-attribution { font-size: 10px; }
+  .leaflet-bottom.leaflet-right { margin-bottom: 96px; }
+  .arch-ico { flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ece9e2; color: var(--navy); display: grid; place-items: center; }
+  .arch-ico svg { width: 22px; height: 22px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -212,7 +241,7 @@
 
   /* górne menu, przypięte przy przewijaniu */
   nav.topnav {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
     height: calc(var(--nav-h) + var(--safe-t));
     background: #0d2443; display: flex;
     padding: var(--safe-t) 2px 0;
@@ -231,14 +260,14 @@
 
   /* toast i modal */
   .toast {
-    position: fixed; left: 12px; right: 12px; bottom: calc(16px + var(--safe-b)); z-index: 30;
+    position: fixed; left: 12px; right: 12px; bottom: calc(16px + var(--safe-b)); z-index: 2100;
     max-width: 520px; margin: 0 auto; background: #20242c; color: #fff; border-radius: 12px;
     padding: 12px 14px; display: flex; align-items: center; gap: 12px; font-size: 14px;
     box-shadow: 0 8px 24px rgba(0,0,0,.25);
   }
   .toast span { flex: 1; }
   .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px 6px; }
-  .overlay { position: fixed; inset: 0; background: rgba(15,20,30,.55); z-index: 40; display: grid; place-items: center; padding: 20px; }
+  .overlay { position: fixed; inset: 0; background: rgba(15,20,30,.55); z-index: 2200; display: grid; place-items: center; padding: 20px; }
   .modal { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 440px; max-height: 85vh; overflow: auto; }
   .modal h2 { margin: 0 0 12px; font-size: 19px; }
   .modal ul { padding-left: 20px; margin: 6px 0 12px; font-size: 14px; }
@@ -311,6 +340,7 @@ const ICON = {
   stops: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   ridden: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
   archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>',
   data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
 };
@@ -319,7 +349,7 @@ let activeNav = "lines";
 function nav(active) { activeNav = active; return ""; } // menu dokleja render() na samej górze
 function navHtml(active) {
   const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}<span>${label}</span></a>`;
-  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/archiwum", "archive", "Archiwum")}${item("#/dane", "data", "Dane")}</nav>`;
+  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Dane")}</nav>`;
 }
 function header(title, opts = {}) {
   return `<header class="top"><div class="top-row">${opts.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Wstecz">‹</button>` : ""}<h1>${title}</h1></div>${opts.extra || ""}</header>`;
@@ -391,6 +421,7 @@ function viewLine(id) {
   const first = order[0][0], last = order[order.length - 1][0];
   return header(`${l.type === "tram" ? "Tramwaj" : "Autobus"} ${esc(l.number)}`, { back: true }) + `<main>
     <div class="detail-head"><div class="head-row">${terminals(first, last)}
+      ${l.coords ? `<button class="rev-btn" onclick="showOnMap('${esc(id)}')" aria-label="Pokaż na mapie">${ICON.map}<span>Mapa</span></button>` : ""}
       <button class="rev-btn ${rev ? "on" : ""}" onclick="reverseLine('${esc(id)}')" aria-label="Odwróć kolejność">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><span>Odwróć</span></button></div>
       <div class="bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
@@ -593,12 +624,16 @@ function viewArchive() {
       }).join("");
     }
   }
-  return header("Archiwum") + `<main>${body}</main>` + nav("archive");
+  return header("Archiwum", { back: true }) + `<main>${body}</main>` + nav("data");
 }
 
 function viewData() {
   const d = state.dataset;
   return header("Dane") + `<main>
+    <button class="line-card" style="margin-top:4px" onclick="location.hash='#/archiwum'">
+      <span class="arch-ico">${ICON.archive}</span>
+      <span class="line-info"><b>Archiwum</b><span class="line-note" style="margin-top:2px">${state.archive.lines.length} ${plLines(state.archive.lines.length)}, ${state.archive.stops.length} usuniętych przystanków</span></span>
+      <span class="line-count">›</span></button>
     <div class="section-title">Linie i przystanki</div>
     <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
       <p>Źródło: otwarte dane GTFS Zarządu Transportu Publicznego w Krakowie. Linie, które znikną lub zmienią trasę, trafią do archiwum razem z Twoimi zapisami.</p>
@@ -606,7 +641,7 @@ function viewData() {
     <div class="section-title">Kopia zapasowa</div>
     <div class="card"><p>Twoje zapisy są przechowywane tylko na tym telefonie. Rób co jakiś czas kopię, żeby nic nie przepadło przy czyszczeniu przeglądarki lub zmianie telefonu.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.8</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 1.9</p>
   </main>` + nav("data");
 }
 
@@ -765,6 +800,128 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
   };
 });
 
+// ================= Mapa =================
+const KRAKOW = [50.0614, 19.9372];
+let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [];
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletReady) return leafletReady;
+  leafletReady = new Promise((ok, fail) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";
+    document.head.appendChild(css);
+    const js = document.createElement("script");
+    js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = ok;
+    js.onerror = () => { leafletReady = null; fail(new Error("Nie udało się wczytać mapy. Sprawdź połączenie z internetem.")); };
+    document.head.appendChild(js);
+  });
+  return leafletReady;
+}
+function showOnMap(id) { ui.mapLine = id; ui.mapFit = true; location.hash = "#/mapa"; }
+function viewMap() {
+  if (!state.dataset) return header("Mapa") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("map");
+  if (!lineList().some((l) => l.coords)) {
+    return header("Mapa") + `<main><div class="empty"><h2>Potrzebna aktualizacja danych</h2><p>Żeby pokazać linie na mapie, aplikacja musi pobrać położenie przystanków. Twoje zapisy zostaną bez zmian.</p><button class="btn" onclick="updateData()">Aktualizuj dane</button></div></main>` + nav("map");
+  }
+  return `<div class="map-wrap"><div id="map"></div>
+    <div class="map-search"><input id="mapq" type="search" placeholder="Szukaj linii, np. 52 albo Kurdwanów" autocomplete="off" oninput="mapSearch(this.value)" onfocus="mapSearch(this.value)">
+      <div id="mapResults" class="map-results"></div></div>
+    <div id="mapMsg" class="map-msg"></div>
+    <div id="mapCard"></div></div>` + nav("map");
+}
+function initMap() {
+  mapObj = null;
+  loadLeaflet().then(() => {
+    const el = document.getElementById("map");
+    if (!el) return;
+    mapObj = L.map(el, { zoomControl: false, attributionControl: true }).setView(KRAKOW, 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapObj);
+    L.control.zoom({ position: "bottomright" }).addTo(mapObj);
+    mapLayer = L.layerGroup().addTo(mapObj);
+    mapObj.on("click", () => { const r = document.getElementById("mapResults"); if (r) r.innerHTML = ""; });
+    if (ui.mapLine && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, ui.mapFit !== false);
+    else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+    ui.mapFit = false;
+  }).catch((e) => {
+    const m = document.getElementById("mapMsg");
+    if (m) m.innerHTML = `<span>${esc(e.message)}</span>`;
+  });
+}
+function mapSearch(v) {
+  const box = document.getElementById("mapResults");
+  const q = norm(v.trim());
+  if (!q) { box.innerHTML = ""; return; }
+  const all = lineList().filter((l) => l.coords);
+  const byNum = all.filter((l) => norm(l.number).startsWith(q));
+  const byStop = all.filter((l) => !byNum.includes(l) && l.stops.some((s) => norm(s).includes(q)));
+  const res = [...byNum, ...byStop].slice(0, 8);
+  box.innerHTML = res.length ? res.map((l) => `<button class="mr" onclick="pickMapLine('${esc(l.id)}')"><span class="badge mini ${l.type}">${esc(l.number)}</span><span class="mr-t">${esc(l.from)} – ${esc(l.to)}</span></button>`).join("")
+    : `<div class="mr muted">Nic nie znaleziono.</div>`;
+}
+function pickMapLine(id) {
+  ui.mapLine = id;
+  const q = document.getElementById("mapq");
+  q.value = ""; q.blur();
+  document.getElementById("mapResults").innerHTML = "";
+  drawLine(id, true);
+}
+function clearMapLine() {
+  ui.mapLine = null;
+  if (mapLayer) mapLayer.clearLayers();
+  document.getElementById("mapCard").innerHTML = "";
+  document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+}
+function stopPopup(id, i) {
+  const l = state.dataset.lines[id];
+  const st = l.stops[i];
+  const at = visitsOf(id)[st];
+  return `<div class="pop"><b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}` : "Niezaliczony"}</div>
+    <button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button></div>`;
+}
+function drawLine(id, fit) {
+  if (!mapObj) return;
+  const l = state.dataset.lines[id];
+  const color = l.type === "tram" ? "#c8102e" : "#1d4478";
+  const v = visitsOf(id);
+  mapLayer.clearLayers();
+  mapMarkers = [];
+  const pts = l.coords.filter(Boolean);
+  if (pts.length > 1) L.polyline(pts, { color, weight: 5, opacity: 0.75 }).addTo(mapLayer);
+  l.stops.forEach((st, i) => {
+    const c = l.coords[i];
+    if (!c) return;
+    const on = !!v[st];
+    const m = L.circleMarker(c, on
+      ? { radius: 8, color: "#fff", weight: 2.5, fillColor: "#1f8a4c", fillOpacity: 1 }
+      : { radius: 7, color, weight: 3, fillColor: "#fff", fillOpacity: 1 });
+    m.bindPopup(() => stopPopup(id, i), { closeButton: false, minWidth: 170 });
+    m.bindTooltip(st, { direction: "top", offset: [0, -8] });
+    m.addTo(mapLayer);
+    mapMarkers[i] = m;
+  });
+  if (fit && pts.length) mapObj.fitBounds(L.latLngBounds(pts), { padding: [40, 40], paddingTopLeft: [30, 90], paddingBottomRight: [30, 150] });
+  document.getElementById("mapMsg").innerHTML = "";
+  const p = progress(l);
+  const rev = isRev(id);
+  document.getElementById("mapCard").innerHTML = `<div class="map-card">
+    <span class="badge ${l.type}">${esc(l.number)}</span>
+    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}${pts.length < l.stops.length ? ` · ${l.stops.length - pts.length} bez położenia` : ""}</span></span>
+    <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
+    <button class="rev-mini" onclick="clearMapLine()" aria-label="Zamknij">×</button></span></div>`;
+}
+function mapToggle(id, i) {
+  const l = state.dataset.lines[id];
+  const st = l.stops[i];
+  const v = (state.visits[id] ||= {});
+  if (v[st]) delete v[st]; else v[st] = new Date().toISOString();
+  save();
+  mapObj.closePopup();
+  drawLine(id, false);
+  if (mapMarkers[i]) mapMarkers[i].openPopup();
+}
+
 // ================= Instalacja na telefonie =================
 let deferredInstall = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -814,9 +971,12 @@ function render() {
   else if (h.startsWith("#/przystanek/")) html = viewStop(decodeURIComponent(h.slice(13)));
   else if (h === "#/statystyki") html = viewStats();
   else if (h === "#/archiwum") html = viewArchive();
+  else if (h === "#/mapa") html = viewMap();
   else if (h === "#/dane") html = viewData();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
+  document.body.classList.toggle("on-map", h === "#/mapa");
+  if (document.getElementById("map")) initMap();
   if (ui.focusStop && h.startsWith("#/linia/")) {
     const name = ui.focusStop; ui.focusStop = null;
     const el = [...document.querySelectorAll(".stop")].find((b) => b.querySelector(".stop-name").textContent === name);
