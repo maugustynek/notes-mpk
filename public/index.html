@@ -149,6 +149,20 @@
   .map-msg { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; text-align: center; }
   .map-msg span { display: inline-block; background: rgba(255,255,255,.95); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
   .map-msg:empty { display: none; }
+  .map-panel { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; max-width: 520px; margin: 0 auto;
+    background: #fff; border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.2); overflow: hidden; }
+  .map-panel.collapsed { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
+  .mp-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .mp-chips .badge.mini, .pop-badge { min-width: 38px; height: 26px; font-size: 13px; border-radius: 6px; }
+  .pop-badge { display: inline-grid; margin-bottom: 4px; }
+  .mp-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; }
+  .mp-head-btns { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .mp-list { max-height: 34vh; overflow-y: auto; }
+  .mp-card { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); }
+  .mp-card:last-child { border-bottom: 0; }
+  .mp-card .badge { min-width: 44px; height: 38px; font-size: 16px; }
+  .mp-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+  .mp-card .map-card-btns { flex-direction: row; }
   .map-card { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--safe-b)); z-index: 10; max-width: 520px; margin: 0 auto;
     display: flex; align-items: center; gap: 12px; background: #fff; border-radius: var(--radius); padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
   .map-card-btns { flex: none; display: flex; flex-direction: column; gap: 6px; }
@@ -748,7 +762,7 @@ function viewData() {
     <div class="section-title">Kopia zapasowa</div>
     <div class="card"><p>Zapisy aktywnego konta są przechowywane na serwerze i na tym urządzeniu. Kopia w pliku to dodatkowe zabezpieczenie. Import dodaje zapisy z kopii do aktywnego konta, niczego nie usuwa.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.0</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.2</p>
   </main>` + nav("data");
 }
 
@@ -940,7 +954,21 @@ function loadLeaflet() {
   });
   return leafletReady;
 }
-function showOnMap(id) { ui.mapLine = id; ui.mapFit = true; location.hash = "#/mapa"; }
+// linie wybrane na mapie (można nałożyć kilka naraz)
+const mapSel = () => (ui.mapLines || []).filter((id) => state.dataset && state.dataset.lines[id]);
+const MAP_PALETTE = ["#c8102e", "#1d4478", "#e07b00", "#7b2cbf", "#0096c7", "#d63384", "#8a5a2b", "#15171c"];
+// każda linia dostaje kolor przy dodaniu i zachowuje go: najpierw własny kolor linii, a gdy zajęty, kolejny wolny
+function mapColor(id) { return (ui.mapColors || {})[id] || lineColor(state.dataset.lines[id]); }
+function addMapLine(id) {
+  ui.mapLines = mapSel();
+  if (ui.mapLines.includes(id)) return;
+  ui.mapColors ||= {};
+  const used = new Set(ui.mapLines.map(mapColor));
+  const own = lineColor(state.dataset.lines[id]);
+  ui.mapColors[id] = !used.has(own) ? own : MAP_PALETTE.find((c) => !used.has(c)) || MAP_PALETTE[ui.mapLines.length % MAP_PALETTE.length];
+  ui.mapLines.push(id);
+}
+function showOnMap(id) { addMapLine(id); ui.mapFitId = id; location.hash = "#/mapa"; }
 function viewMap() {
   if (!state.dataset) return header("Mapa") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("map");
   if (!lineList().some((l) => l.coords)) {
@@ -962,9 +990,10 @@ function initMap() {
     L.control.zoom({ position: "bottomright" }).addTo(mapObj);
     mapLayer = L.layerGroup().addTo(mapObj);
     mapObj.on("click", () => { const r = document.getElementById("mapResults"); if (r) r.innerHTML = ""; });
-    if (ui.mapLine && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, ui.mapFit !== false);
+    mapObj.on("zoomend", restyleMap);
+    if (mapSel().length) drawLines(ui.mapFitId || "all");
     else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
-    ui.mapFit = false;
+    ui.mapFitId = null;
   }).catch((e) => {
     const m = document.getElementById("mapMsg");
     if (m) m.innerHTML = `<span>${esc(e.message)}</span>`;
@@ -987,12 +1016,12 @@ function mapSearch(v) {
     : `<div class="mr muted">Nic nie znaleziono.</div>`;
 }
 function pickMapLine(id) {
-  ui.mapLine = id;
+  addMapLine(id);
   if (mapObj) mapObj.closePopup();
   const q = document.getElementById("mapq");
   q.value = ""; q.blur();
   document.getElementById("mapResults").innerHTML = "";
-  drawLine(id, true);
+  drawLines(id);
 }
 // położenie przystanku: średnia z linii, które się na nim zatrzymują
 function stopPos(name) {
@@ -1010,7 +1039,7 @@ function pickMapStop(name) {
   ui.mapStop = name;
   const pos = stopPos(name);
   if (!pos || !mapObj) { showToast("Brak położenia tego przystanku."); return; }
-  if (!ui.mapLine) { mapLayer.clearLayers(); document.getElementById("mapCard").innerHTML = ""; document.getElementById("mapMsg").innerHTML = ""; }
+  if (!mapSel().length) document.getElementById("mapMsg").innerHTML = "";
   if (stopMarker) stopMarker.remove();
   stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
   stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
@@ -1024,17 +1053,18 @@ function stopLinesPopup(name) {
     <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
     <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div></div>`;
 }
-function clearMapLine() {
-  ui.mapLine = null;
-  if (mapLayer) mapLayer.clearLayers();
-  document.getElementById("mapCard").innerHTML = "";
-  document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+function removeMapLine(id) {
+  ui.mapLines = mapSel().filter((x) => x !== id);
+  if (mapObj) mapObj.closePopup();
+  drawLines(null);
 }
+function clearMapLines() { ui.mapLines = []; if (mapObj) mapObj.closePopup(); drawLines(null); }
+function toggleMapPanel() { ui.mapCollapsed = !ui.mapCollapsed; renderMapPanel(); }
 function stopPopup(id, i) {
   const l = state.dataset.lines[id];
   const st = l.stops[i];
   const at = visitsOf(id)[st];
-  return `<div class="pop"><b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
+  return `<div class="pop">${mapSel().length > 1 ? `<span class="badge mini ${cls(l)} pop-badge" style="background:${mapColor(id)}">${esc(l.number)}</span>` : ""}<b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
     ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
 }
 function decodePoly(str) {
@@ -1062,42 +1092,84 @@ function lineSegments(l) {
   }
   return { segs, exact };
 }
-function drawLine(id, fit) {
+// rozmiar kółek zależny od przybliżenia (mniejsze przy oddaleniu); trasy mają stałą grubość
+function mapSizes() {
+  const z = mapObj ? mapObj.getZoom() : 13;
+  const r = z <= 11 ? 3 : z === 12 ? 3.5 : z === 13 ? 4.2 : z === 14 ? 4.8 : z === 15 ? 5.3 : 5.8;
+  return { r, rOn: r + 0.7, w: z <= 12 ? 1.8 : 2.2, line: 5 }; // grubość tras jak dotąd, stała
+}
+let mapShapes = []; // { kind: "base"|"green"|"stop", obj, on }
+function restyleMap() {
+  const sz = mapSizes();
+  for (const x of mapShapes) {
+    if (x.kind === "base") x.obj.setStyle({ weight: sz.line });
+    else if (x.kind === "green") x.obj.setStyle({ weight: sz.line + 1 });
+    else x.obj.setRadius(x.on ? sz.rOn : sz.r).setStyle({ weight: x.on ? sz.w * 0.8 : sz.w });
+  }
+}
+// fit: id linii do pokazania w całości, "all" dla wszystkich, null bez przesuwania mapy
+function drawLines(fit) {
   if (!mapObj) return;
-  const l = state.dataset.lines[id];
-  const color = lineColor(l);
-  const v = visitsOf(id);
+  const sel = mapSel();
   mapLayer.clearLayers();
-  mapMarkers = [];
-  const { segs, exact } = lineSegments(l);
-  const isDone = (sg) => sg.a >= 0 && sg.b >= 0 && v[l.stops[sg.a]] && v[l.stops[sg.b]];
-  // najpierw cała trasa w kolorze linii, na wierzchu zielone odcinki między zaliczonymi przystankami
-  const base = segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts);
-  const green = segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts);
-  if (base.length) L.polyline(base, { color, weight: 5, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer);
-  if (green.length) L.polyline(green, { color: "#1f8a4c", weight: 6, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer);
-  const pts = segs.flatMap((sg) => sg.pts).concat(l.coords.filter(Boolean));
-  l.stops.forEach((st, i) => {
-    const c = l.coords[i];
-    if (!c) return;
-    const on = !!v[st];
-    const m = L.circleMarker(c, on
-      ? { radius: 8, color: "#fff", weight: 2.5, fillColor: "#1f8a4c", fillOpacity: 1 }
-      : { radius: 7, color, weight: 3, fillColor: "#fff", fillOpacity: 1 });
-    m.bindPopup(() => stopPopup(id, i), { closeButton: false, minWidth: 170 });
-    m.bindTooltip(st, { direction: "top", offset: [0, -8] });
-    m.addTo(mapLayer);
-    mapMarkers[i] = m;
+  mapMarkers = {}; mapShapes = [];
+  const sz = mapSizes();
+  const fitPts = [];
+  let simplified = false;
+  // najpierw trasy wszystkich linii, potem zielone odcinki, na końcu kółka przystanków
+  const prepared = sel.map((id) => {
+    const l = state.dataset.lines[id], v = visitsOf(id);
+    const { segs, exact } = lineSegments(l);
+    if (!exact) simplified = true;
+    const isDone = (sg) => sg.a >= 0 && sg.b >= 0 && v[l.stops[sg.a]] && v[l.stops[sg.b]];
+    if (fit === "all" || fit === id) fitPts.push(...segs.flatMap((sg) => sg.pts), ...l.coords.filter(Boolean));
+    return { id, l, v, color: mapColor(id), base: segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts), green: segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts) };
   });
-  if (fit && pts.length) mapObj.fitBounds(L.latLngBounds(pts), { padding: [40, 40], paddingTopLeft: [30, 90], paddingBottomRight: [30, 150] });
-  document.getElementById("mapMsg").innerHTML = "";
-  const p = progress(l);
-  const rev = isRev(id);
-  document.getElementById("mapCard").innerHTML = `<div class="map-card">
-    <span class="badge ${cls(l)}">${esc(l.number)}</span>
-    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}${exact ? "" : ` · trasa uproszczona${l.dirs ? "" : ", zaktualizuj dane"}`}</span></span>
-    <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
-    <button class="rev-mini" onclick="clearMapLine()" aria-label="Zamknij">×</button></span></div>`;
+  for (const x of prepared) if (x.base.length) mapShapes.push({ kind: "base", obj: L.polyline(x.base, { color: x.color, weight: sz.line, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer) });
+  for (const x of prepared) if (x.green.length) mapShapes.push({ kind: "green", obj: L.polyline(x.green, { color: "#1f8a4c", weight: sz.line + 1, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer) });
+  for (const x of prepared) {
+    x.l.stops.forEach((st, i) => {
+      const c = x.l.coords[i];
+      if (!c) return;
+      const on = !!x.v[st];
+      const m = L.circleMarker(c, on
+        ? { radius: sz.rOn, color: "#fff", weight: sz.w * 0.8, fillColor: "#1f8a4c", fillOpacity: 1 }
+        : { radius: sz.r, color: x.color, weight: sz.w, fillColor: "#fff", fillOpacity: 1 });
+      m.bindPopup(() => stopPopup(x.id, i), { closeButton: false, minWidth: 170 });
+      m.bindTooltip(sel.length > 1 ? `${x.l.number}: ${st}` : st, { direction: "top", offset: [0, -6] });
+      m.addTo(mapLayer);
+      mapMarkers[x.id + "|" + i] = m;
+      mapShapes.push({ kind: "stop", obj: m, on });
+    });
+  }
+  if (fit && fitPts.length) mapObj.fitBounds(L.latLngBounds(fitPts), { paddingTopLeft: [30, 80], paddingBottomRight: [30, ui.mapCollapsed ? 90 : 170] });
+  document.getElementById("mapMsg").innerHTML = sel.length || stopMarker ? "" : `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+  ui.mapSimplified = simplified;
+  renderMapPanel();
+}
+// panel z wybranymi liniami: rozwinięty (karty) albo zwinięty (same numery)
+function renderMapPanel() {
+  const box = document.getElementById("mapCard");
+  if (!box) return;
+  const sel = mapSel();
+  if (!sel.length) { box.innerHTML = ""; return; }
+  const chip = (id) => { const l = state.dataset.lines[id]; return `<span class="badge mini ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>`; };
+  if (ui.mapCollapsed) {
+    box.innerHTML = `<div class="map-panel collapsed" onclick="toggleMapPanel()"><span class="mp-chips">${sel.map(chip).join("")}</span><button class="rev-mini" aria-label="Rozwiń">▴</button></div>`;
+    return;
+  }
+  const card = (id) => {
+    const l = state.dataset.lines[id], p = progress(l), rev = isRev(id);
+    return `<div class="mp-card"><span class="mp-bar" style="background:${mapColor(id)}"></span>
+      <span class="badge ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>
+      <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}</span></span>
+      <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
+      <button class="rev-mini" onclick="removeMapLine('${esc(id)}')" aria-label="Usuń z mapy">×</button></span></div>`;
+  };
+  box.innerHTML = `<div class="map-panel">
+    <div class="mp-head"><b>Linie na mapie: ${sel.length}</b>${ui.mapSimplified ? `<span class="muted" style="font-size:12px">część tras uproszczona</span>` : ""}
+      <span class="mp-head-btns">${sel.length > 1 ? `<button class="mini-btn" onclick="clearMapLines()">Wyczyść</button>` : ""}<button class="rev-mini" onclick="toggleMapPanel()" aria-label="Zwiń">▾</button></span></div>
+    <div class="mp-list">${sel.map(card).join("")}</div></div>`;
 }
 function mapToggle(id, i) {
   if (readOnly()) { showToast("To konto możesz tylko oglądać."); return; }
@@ -1106,8 +1178,8 @@ function mapToggle(id, i) {
   setVisit(id, st, visitsOf(id)[st] ? null : nowIso());
   save();
   mapObj.closePopup();
-  drawLine(id, false);
-  if (mapMarkers[i]) mapMarkers[i].openPopup();
+  drawLines(null);
+  if (mapMarkers[id + "|" + i]) mapMarkers[id + "|" + i].openPopup();
 }
 
 // ================= Konta użytkowników =================
@@ -1220,7 +1292,7 @@ async function runSync(manual) {
 function refreshAfterSync(force) {
   if (!loggedIn()) return;
   const h = location.hash;
-  if (h === "#/mapa") { if (ui.mapLine && mapObj && state.dataset && state.dataset.lines[ui.mapLine]) drawLine(ui.mapLine, false); return; }
+  if (h === "#/mapa") { if (mapObj && mapSel().length) drawLines(null); return; }
   if (document.querySelector(".overlay")) return;
   if (document.activeElement && document.activeElement.tagName === "INPUT") return; // nie przeszkadzaj w pisaniu
   const y = window.scrollY; render(); window.scrollTo(0, y);
