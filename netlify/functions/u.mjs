@@ -374,10 +374,8 @@ export function createApi(store) {
   };
 }
 
-let handler = null;
-export default async (req) => {
-  handler ||= createApi(getStore({ name: "notes-mpk-users", consistency: "strong" }));
-  return handler(req);
-};
+// Połączenie z magazynem tworzymy przy każdym wywołaniu: Netlify wydaje do niego przepustkę
+// ważną tylko w ramach jednego wywołania funkcji (inaczej pojawia się błąd "Token expired").
+export default async (req) => createApi(getStore({ name: "notes-mpk-users", consistency: "strong" }))(req);
 
 export const config = { path: "/api/u" };
