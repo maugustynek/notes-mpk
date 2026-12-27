@@ -298,6 +298,25 @@
   .move-btn:disabled { opacity: .3; cursor: default; }
   .req-tag { display: inline-block; font-size: 10.5px; font-weight: 700; color: #8a5a00; background: #fff1c9; border: 1px solid #f0d58a; border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
   .pop .req-tag { margin: 4px 0 0; }
+  .reg-card { padding: 8px 14px; }
+  details.reg { border-bottom: 1px solid var(--line); }
+  details.reg:last-child { border-bottom: 0; }
+  details.reg summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; }
+  details.reg summary::-webkit-details-marker { display: none; }
+  .reg-name { flex: 0 0 42%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reg-bar { flex: 1; height: 8px; background: #ece9e2; border-radius: 99px; overflow: hidden; }
+  .reg-bar i { display: block; height: 100%; background: var(--done); border-radius: 99px; }
+  .reg-num { flex: none; min-width: 52px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .reg-inner { padding: 0 0 10px; }
+  .reg-stop { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 0; text-align: left; cursor: pointer; font-size: 14px; }
+  .reg-stop .t { flex: 1; min-width: 0; }
+  .reg-stop .d { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .reg-stop .d.ok { color: var(--done); font-weight: 700; }
+  .reg-stop .d.part { color: #8a5a00; }
+  .region-label { background: rgba(255,255,255,.75); border: 0; box-shadow: none; color: #14325c; font-weight: 700; font-size: 11px; padding: 1px 5px; border-radius: 6px; }
+  .region-label.gm { color: #4b5563; font-weight: 600; font-style: italic; }
+  .region-label::before { display: none; }
+  .reg-small .region-label.gm { display: none; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -719,6 +738,11 @@ function onStopSearch(v) {
   clearTimeout(stopTimer);
   stopTimer = setTimeout(() => { document.getElementById("stopList").innerHTML = stopRows(norm(v.trim())); }, 120);
 }
+function regionOfStopText(k) {
+  if (!regions) { loadRegions().then(() => { if (location.hash.startsWith("#/przystanek/")) refreshAfterSync(true); }).catch(() => {}); return ""; }
+  const sr = stopRegions(), f = sr && sr.get(k);
+  return f ? ` · ${esc(f.properties.full)}` : "";
+}
 function viewStop(rawKey) {
   const k = state.dataset ? resolveStopKey(rawKey) : null;
   const ls = k ? stopIndex().get(k) : null;
@@ -733,7 +757,7 @@ function viewStop(rawKey) {
   };
   const other = stopIndex().has(stopKey(keyType(k) === "tram" ? "bus" : "tram", name)) ? stopKey(keyType(k) === "tram" ? "bus" : "tram", name) : null;
   return header(esc(name), { back: true }) + `<main>
-    <div class="detail-head"><div style="margin-bottom:8px">${stopTypeTag(keyType(k))} <span class="muted">przystanek ${TYPE_STOP[keyType(k)]}</span></div>
+    <div class="detail-head"><div style="margin-bottom:8px">${stopTypeTag(keyType(k))} <span class="muted">przystanek ${TYPE_STOP[keyType(k)]}${regionOfStopText(k)}</span></div>
       <div class="meta" style="margin-top:0"><span>Zaliczony na <b>${done}</b> z ${ls.length} ${plLines(ls.length)}</span><span>${ls.length ? Math.round((done / ls.length) * 100) : 0}%</span></div>
       <div class="bar"><i style="width:${ls.length ? ((done / ls.length) * 100).toFixed(1) : 0}%"></i></div></div>
     ${ls.map(card).join("")}
@@ -835,6 +859,7 @@ function viewStats() {
       <div class="tile"><div class="v">${state.archive.lines.length}</div><div class="k">linii w archiwum</div></div>
     </div>
     <div class="section-title">Tramwaje i autobusy</div><div class="card">${typeRow("tram")}${typeRow("bus")}</div>
+    <div class="section-title">Dzielnice Krakowa</div>${regionsHtml()}
     <div class="section-title">Aktywność, ostatnie 6 miesięcy</div><div class="card">${months}</div>
     <div class="section-title">Najbliżej ukończenia</div><div class="card rowlist">${near}</div>
     <div class="section-title">Ostatnio zaliczone</div><div class="card rowlist">${recent}</div>
@@ -945,7 +970,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.1</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.2</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1179,6 +1204,102 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
   };
 });
 
+// ================= Dzielnice i gminy =================
+// Granice: 18 dzielnic Krakowa i okoliczne gminy (plik regions.json w aplikacji).
+let regions = null, regionsLoading = null;
+function loadRegions() {
+  if (regions) return Promise.resolve(regions);
+  if (regionsLoading) return regionsLoading;
+  regionsLoading = fetch("regions.json").then((r) => r.json()).then((g) => {
+    for (const f of g.features) {
+      let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+      for (const poly of f.geometry.coordinates) for (const [x, y] of poly[0]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      f.bbox = [x0, y0, x1, y1];
+      const pr = f.properties;
+      pr.label = pr.kind === "dzielnica" ? `${pr.num} ${pr.name}` : pr.name;
+      pr.full = pr.kind === "dzielnica" ? `Dzielnica ${pr.num} ${pr.name}` : `Gmina ${pr.name}`;
+    }
+    regions = g; regionStopCache = null;
+    return g;
+  }).catch((e) => { regionsLoading = null; throw e; });
+  return regionsLoading;
+}
+function inRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function regionAt(lat, lon) {
+  if (!regions) return null;
+  for (const f of regions.features) {
+    const b = f.bbox;
+    if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) continue;
+    for (const poly of f.geometry.coordinates) {
+      if (!inRing(lon, lat, poly[0])) continue;
+      if (poly.slice(1).some((h) => inRing(lon, lat, h))) continue; // dziura w wielokącie
+      return f;
+    }
+  }
+  return null;
+}
+// przystanek (nazwa + rodzaj) -> dzielnica/gmina: według większości stanowisk, przy remisie według środka przystanku
+let regionStopCache = null;
+function stopRegions() {
+  if (!regions || !state.dataset) return null;
+  const key = state.dataset.fetchedAt;
+  if (regionStopCache && regionStopCache.key === key) return regionStopCache.map;
+  const map = new Map();
+  for (const k of stopIndex().keys()) {
+    const votes = new Map();
+    for (const pl of stopPlatforms(k)) { const f = regionAt(pl.c[0], pl.c[1]); if (f) votes.set(f, (votes.get(f) || 0) + 1); }
+    let best = null, bestN = 0, tie = false;
+    for (const [f, n] of votes) { if (n > bestN) { best = f; bestN = n; tie = false; } else if (n === bestN) tie = true; }
+    if (tie) { const c = stopPos(k); const f = c && regionAt(c[0], c[1]); if (f && votes.has(f)) best = f; }
+    if (best) map.set(k, best);
+  }
+  regionStopCache = { key, map };
+  return map;
+}
+function regionStats() {
+  const sr = stopRegions();
+  if (!sr) return null;
+  const by = new Map();
+  for (const [k, f] of sr) {
+    if (!by.has(f)) by.set(f, { f, total: 0, visited: 0, full: 0, stops: [] });
+    const r = by.get(f), ls = stopIndex().get(k), n = keyName(k);
+    const done = ls.filter((l) => visitsOf(l.id)[n]).length;
+    r.total++; if (done) r.visited++; if (done === ls.length) r.full++;
+    r.stops.push({ k, done, all: ls.length });
+  }
+  return [...by.values()];
+}
+function regionsHtml() {
+  if (!regions) {
+    loadRegions().then(() => { if (location.hash === "#/statystyki") refreshAfterSync(true); }).catch(() => {});
+    return `<div class="card"><p>Wczytuję granice dzielnic…</p></div>`;
+  }
+  const st = regionStats();
+  if (!st || !st.length) return `<div class="card"><p>Brak przystanków z położeniem. Zaktualizuj dane w zakładce Konto.</p></div>`;
+  const row = (r) => {
+    const pct = r.total ? r.visited / r.total : 0;
+    const stops = r.stops.sort((a, b) => keyName(a.k).localeCompare(keyName(b.k), "pl"));
+    return `<details class="reg"><summary>
+        <span class="reg-name">${esc(r.f.properties.label)}</span>
+        <span class="reg-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></span>
+        <span class="reg-num">${r.visited}/${r.total}</span></summary>
+      <div class="reg-inner"><p class="muted" style="margin:4px 0 8px">${Math.round(pct * 100)}% przystanków odwiedzonych · w całości zaliczonych: ${r.full}</p>
+        ${stops.map((x) => `<button class="reg-stop" onclick="openStop(this.dataset.k)" data-k="${esc(x.k)}">${stopTypeTag(keyType(x.k))}<span class="t">${esc(keyName(x.k))}</span><span class="d ${x.done === x.all ? "ok" : x.done ? "part" : ""}">${x.done}/${x.all}</span></button>`).join("")}</div></details>`;
+  };
+  const sortFn = (a, b) => b.visited / b.total - a.visited / a.total || b.visited - a.visited || a.f.properties.label.localeCompare(b.f.properties.label, "pl");
+  const dz = st.filter((r) => r.f.properties.kind === "dzielnica").sort(sortFn);
+  const gm = st.filter((r) => r.f.properties.kind === "gmina").sort(sortFn);
+  return `<div class="card reg-card"><p class="muted" style="margin:0 0 6px">Przystanek jest odwiedzony, gdy zaliczysz go na co najmniej jednej linii. Stuknij dzielnicę, żeby zobaczyć jej przystanki.</p>${dz.map(row).join("")}</div>
+    ${gm.length ? `<div class="section-title">Gminy poza Krakowem</div><div class="card reg-card">${gm.map(row).join("")}</div>` : ""}`;
+}
+
 // ================= Mapa =================
 const KRAKOW = [50.0614, 19.9372];
 let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null, stopPlatLayer = null;
@@ -1226,13 +1347,38 @@ function pickLineColor(id) {
 }
 // Filtry mapy: tryb pojedynczej linii (domyślny) albo listy kilku linii; zielone zaliczenia (domyślnie włączone).
 const MAP_OPTS_KEY = "notes-mpk-map-opts";
-let mapOpts = Object.assign({ mode: "single", green: true }, (() => { try { return JSON.parse(localStorage.getItem(MAP_OPTS_KEY)) || {}; } catch (e) { return {}; } })());
+let mapOpts = Object.assign({ mode: "single", green: true, regions: false }, (() => { try { return JSON.parse(localStorage.getItem(MAP_OPTS_KEY)) || {}; } catch (e) { return {}; } })());
 function setMapOpt(k, v) {
   mapOpts[k] = v;
   try { localStorage.setItem(MAP_OPTS_KEY, JSON.stringify(mapOpts)); } catch (e) {}
   if (k === "mode" && v === "single") ui.mapLines = mapSel().slice(0, 1); // zostaje pierwsza linia z listy
   renderMapFilters();
+  if (k === "regions") { drawRegions(); return; }
   drawLines(null);
+}
+// kontury dzielnic i gmin (tylko tych, w których są przystanki), pod trasami linii
+let regionLayer = null;
+function drawRegions() {
+  if (!mapObj) return;
+  if (regionLayer) { regionLayer.remove(); regionLayer = null; }
+  if (!mapOpts.regions) return;
+  loadRegions().then(() => {
+    if (!mapObj || !mapOpts.regions || regionLayer) return;
+    const sr = stopRegions();
+    const used = new Set(sr ? sr.values() : []);
+    if (!mapObj.getPane("regions")) { mapObj.createPane("regions"); mapObj.getPane("regions").style.zIndex = 350; }
+    regionLayer = L.layerGroup();
+    for (const f of regions.features) {
+      if (sr && !used.has(f)) continue;
+      const isD = f.properties.kind === "dzielnica";
+      const poly = L.polygon(f.geometry.coordinates.map((pl) => pl.map((ring) => ring.map(([x, y]) => [y, x]))), {
+        pane: "regions", color: isD ? "#14325c" : "#6b7280", weight: isD ? 1.6 : 1.2, dashArray: isD ? null : "5 5", opacity: 0.7, fillColor: isD ? "#14325c" : "#6b7280", fillOpacity: 0.04, interactive: false,
+      }).addTo(regionLayer);
+      L.tooltip({ permanent: true, direction: "center", className: "region-label" + (isD ? "" : " gm"), pane: "regions" })
+        .setLatLng(poly.getBounds().getCenter()).setContent(esc(f.properties.label)).addTo(regionLayer);
+    }
+    regionLayer.addTo(mapObj);
+  }).catch(() => showToast("Nie udało się wczytać granic dzielnic."));
 }
 function toggleMapFilters(ev) {
   if (ev) ev.stopPropagation();
@@ -1243,13 +1389,14 @@ function renderMapFilters() {
   const box = document.getElementById("mapFilters");
   if (!box) return;
   const btn = document.getElementById("mapFilterBtn");
-  if (btn) btn.classList.toggle("on", !!ui.mapFiltersOpen || mapOpts.mode !== "single" || !mapOpts.green);
+  if (btn) btn.classList.toggle("on", !!ui.mapFiltersOpen || mapOpts.mode !== "single" || !mapOpts.green || mapOpts.regions);
   if (!ui.mapFiltersOpen) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="mf" onclick="event.stopPropagation()">
     <div class="mf-h">Tryb wyświetlania</div>
     <div class="mf-seg"><button class="${mapOpts.mode === "single" ? "on" : ""}" onclick="setMapOpt('mode','single')">Pojedyncza linia</button><button class="${mapOpts.mode === "list" ? "on" : ""}" onclick="setMapOpt('mode','list')">Lista linii</button></div>
     <p class="mf-note">${mapOpts.mode === "single" ? "Wybranie nowej linii zastępuje poprzednią." : "Kolejne linie dochodzą do mapy, możesz pokazać kilka naraz."}</p>
     <label class="mf-row"><span>Zaliczone na zielono</span><input type="checkbox" class="switch" ${mapOpts.green ? "checked" : ""} onchange="setMapOpt('green', this.checked)"></label>
+    <label class="mf-row"><span>Granice dzielnic i gmin</span><input type="checkbox" class="switch" ${mapOpts.regions ? "checked" : ""} onchange="setMapOpt('regions', this.checked)"></label>
   </div>`;
 }
 function addMapLine(id) {
@@ -1288,6 +1435,10 @@ function initMap() {
     mapObj.on("click", () => { const r = document.getElementById("mapResults"); if (r) r.innerHTML = ""; if (ui.mapFiltersOpen) toggleMapFilters(); });
     renderMapFilters();
     mapObj.on("zoomend", restyleMap);
+    mapObj.on("zoomend", () => el.classList.toggle("reg-small", mapObj.getZoom() < 12));
+    el.classList.toggle("reg-small", mapObj.getZoom() < 12);
+    regionLayer = null;
+    drawRegions();
     if (mapSel().length) drawLines(ui.mapFitId || "all");
     else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
     ui.mapFitId = null;
