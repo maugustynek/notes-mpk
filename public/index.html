@@ -304,8 +304,11 @@
   details.reg summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; }
   details.reg summary::-webkit-details-marker { display: none; }
   .reg-name { flex: 0 0 42%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .reg-bar { flex: 1; height: 8px; background: #ece9e2; border-radius: 99px; overflow: hidden; }
+  .reg-bar { position: relative; flex: 1; height: 8px; background: #ece9e2; border-radius: 99px; overflow: hidden; }
   .reg-bar i { display: block; height: 100%; background: var(--done); border-radius: 99px; }
+  .reg-bar b { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #e0a800, #f5c542); border-radius: 99px; }
+  .reg-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+  .reg-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   .reg-num { flex: none; min-width: 52px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .reg-inner { padding: 0 0 10px; }
   .reg-stop { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 0; text-align: left; cursor: pointer; font-size: 14px; }
@@ -317,6 +320,8 @@
   .region-label.gm { color: #4b5563; font-weight: 600; font-style: italic; }
   .region-label::before { display: none; }
   .reg-small .region-label.gm { display: none; }
+  .install-small { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 14px 0 0; background: none; border: 1px dashed #c9c3b6; border-radius: 12px; padding: 9px 12px; color: var(--navy); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .install-small img { width: 22px; height: 22px; border-radius: 5px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -967,10 +972,11 @@ function viewData() {
     <div class="card"><p>Import dodaje zapisy z kopii do aktywnego konta, niczego nie usuwa.</p>
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
 
+    ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.2</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.3</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1288,15 +1294,16 @@ function regionsHtml() {
     const stops = r.stops.sort((a, b) => keyName(a.k).localeCompare(keyName(b.k), "pl"));
     return `<details class="reg"><summary>
         <span class="reg-name">${esc(r.f.properties.label)}</span>
-        <span class="reg-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></span>
+        <span class="reg-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i><b style="width:${r.total ? ((r.full / r.total) * 100).toFixed(1) : 0}%"></b></span>
         <span class="reg-num">${r.visited}/${r.total}</span></summary>
-      <div class="reg-inner"><p class="muted" style="margin:4px 0 8px">${Math.round(pct * 100)}% przystanków odwiedzonych · w całości zaliczonych: ${r.full}</p>
+      <div class="reg-inner"><p class="muted" style="margin:4px 0 8px">${Math.round(pct * 100)}% przystanków odwiedzonych · w całości zaliczonych: ${r.full}${r.full && r.full === r.visited ? " (wszystkie odwiedzone 🏅)" : ""}</p>
         ${stops.map((x) => `<button class="reg-stop" onclick="openStop(this.dataset.k)" data-k="${esc(x.k)}">${stopTypeTag(keyType(x.k))}<span class="t">${esc(keyName(x.k))}</span><span class="d ${x.done === x.all ? "ok" : x.done ? "part" : ""}">${x.done}/${x.all}</span></button>`).join("")}</div></details>`;
   };
   const sortFn = (a, b) => b.visited / b.total - a.visited / a.total || b.visited - a.visited || a.f.properties.label.localeCompare(b.f.properties.label, "pl");
   const dz = st.filter((r) => r.f.properties.kind === "dzielnica").sort(sortFn);
   const gm = st.filter((r) => r.f.properties.kind === "gmina").sort(sortFn);
-  return `<div class="card reg-card"><p class="muted" style="margin:0 0 6px">Przystanek jest odwiedzony, gdy zaliczysz go na co najmniej jednej linii. Stuknij dzielnicę, żeby zobaczyć jej przystanki.</p>${dz.map(row).join("")}</div>
+  return `<div class="card reg-card"><p class="muted" style="margin:0 0 6px">Przystanek jest odwiedzony, gdy zaliczysz go na co najmniej jednej linii. Stuknij dzielnicę, żeby zobaczyć jej przystanki.</p>
+    <div class="reg-legend"><span><i style="background:var(--done)"></i>odwiedzone</span><span><i style="background:#e8b520"></i>zaliczone w całości</span></div>${dz.map(row).join("")}</div>
     ${gm.length ? `<div class="section-title">Gminy poza Krakowem</div><div class="card reg-card">${gm.map(row).join("")}</div>` : ""}`;
 }
 
