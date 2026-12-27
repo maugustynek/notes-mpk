@@ -1,5 +1,5 @@
 // Netlify: /api/lines (wersja samodzielna: cały kod w jednym pliku)
-// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, z położeniem przystanków i przebiegiem tras.
+// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, z dokładnymi stanowiskami przystanków i przebiegiem tras.
 // Przetwarzanie danych GTFS bez zewnętrznych bibliotek.
 import { inflateRawSync } from "node:zlib";
 
@@ -149,11 +149,24 @@ function addFeed(zipBuffer, type, patterns, coords) {
 
   const stopName = new Map();
   const stopPos = new Map();
-  csvTable(files["stops.txt"], ["stop_id", "stop_name", "stop_lat", "stop_lon"], ([id, name, lat, lon]) => {
+  const stopLabel = new Map(); // numer stanowiska (01, 02…) przystanku o tej samej nazwie
+  csvTable(files["stops.txt"], ["stop_id", "stop_name", "stop_lat", "stop_lon", "stop_code", "platform_code"], ([id, name, lat, lon, code, plat]) => {
     stopName.set(id, (name || "").trim());
     const la = parseFloat(lat), lo = parseFloat(lon);
     if (isFinite(la) && isFinite(lo) && la && lo) stopPos.set(id, [la, lo]);
+    let lab = (plat || "").trim();
+    if (!lab && /^\d{3,}$/.test((code || "").trim())) lab = code.trim().slice(-2);
+    if (lab) stopLabel.set(id, lab);
   });
+  // gdy dane nie podają numerów stanowisk, numerujemy je sami (01, 02…) w obrębie nazwy
+  {
+    const byName = new Map();
+    for (const [id, nm] of stopName) { if (!byName.has(nm)) byName.set(nm, []); byName.get(nm).push(id); }
+    for (const ids of byName.values()) {
+      if (ids.length < 2 || ids.every((id) => stopLabel.has(id))) continue;
+      ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).forEach((id, i) => stopLabel.set(id, String(i + 1).padStart(2, "0")));
+    }
+  }
   const usedStops = new Map(); // numer linii -> zbiór stop_id (stanowisk) używanych przez tę linię
 
   const routeNum = new Map();
@@ -235,16 +248,20 @@ function addFeed(zipBuffer, type, patterns, coords) {
     }
   }
 
-  // przebiegi tras (shapes.txt) dla najczęstszych wariantów każdego kierunku
-  const geo = new Map(); // klucz wzorca -> { p: zakodowana trasa, c: indeksy punktów przy przystankach }
+  // dla najczęstszego wariantu każdego kierunku: dokładne stanowiska (pp) i przebieg trasy (shapes.txt)
+  const geo = new Map(); // klucz wzorca -> { pp: [[szer, dł, nr stanowiska]], p: zakodowana trasa, c: indeksy punktów przy przystankach }
+  const tops = [];
+  for (const groups of local.values()) for (const gg of groups.values()) {
+    let top = null, topCnt = -1;
+    for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
+    const r = gg.reps.get(top);
+    if (!r) continue;
+    tops.push([top, r]);
+    geo.set(top, { pp: r.ids.map((sid) => { const ps = stopPos.get(sid); return ps ? [+ps[0].toFixed(5), +ps[1].toFixed(5), stopLabel.get(sid) || ""] : null; }) });
+  }
   if (files["shapes.txt"]) {
     const want = new Map(); // shape_id -> [klucze wzorców]
-    for (const groups of local.values()) for (const gg of groups.values()) {
-      let top = null, topCnt = -1;
-      for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
-      const r = gg.reps.get(top);
-      if (r && r.shape) { if (!want.has(r.shape)) want.set(r.shape, []); want.get(r.shape).push([top, r]); }
-    }
+    for (const [top, r] of tops) if (r.shape) { if (!want.has(r.shape)) want.set(r.shape, []); want.get(r.shape).push([top, r]); }
     const pts = new Map();
     csvTable(files["shapes.txt"], ["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"], ([id, la, lo, seq]) => {
       if (!want.has(id)) return;
@@ -259,7 +276,7 @@ function addFeed(zipBuffer, type, patterns, coords) {
       const line = a.map(([, la, lo]) => [la, lo]);
       for (const [key, r] of list) {
         const g2 = shapeForStops(line, r.ids.map((sid) => stopPos.get(sid) || null));
-        if (g2) geo.set(key, g2);
+        if (g2) Object.assign(geo.get(key), g2);
       }
     }
   }
@@ -298,17 +315,20 @@ function finishLines(patterns, type, coords) {
     const best = bestKeys.map((k) => k.split("\u0001"));
     const main = best[0];
     const stops = mergeDirections(main, best[1]);
-    const cm = coords.get(num) || new Map();
-    const pos = stops.map((st) => {
-      const a = cm.get(st);
-      return a && a[2] ? [+(a[0] / a[2]).toFixed(5), +(a[1] / a[2]).toFixed(5)] : null;
-    });
-    // kierunki: kolejność przystanków (indeksy w "stops") i przebieg trasy po ulicach/torach
+    // kierunki: kolejność przystanków (indeksy w "stops"), dokładne stanowiska i przebieg trasy po ulicach/torach
     const dirs = best.map((names, di) => {
       const d = { s: names.map((n) => stops.indexOf(n)) };
       const gm = ranked[di].geo && ranked[di].geo.get(bestKeys[di]);
-      if (gm) { d.p = gm.p; d.c = gm.c; }
+      if (gm) { if (gm.pp) d.pp = gm.pp; if (gm.p) { d.p = gm.p; d.c = gm.c; } }
       return d;
+    });
+    // położenie przystanku na linii: stanowisko z pierwszego kierunku, w którym występuje
+    // (dawniej średnia wszystkich stanowisk, przez co punkt lądował np. na środku jezdni)
+    const cm = coords.get(num) || new Map();
+    const pos = stops.map((st, si) => {
+      for (const d of dirs) { const k = d.s.indexOf(si); if (k >= 0 && d.pp && d.pp[k]) return [d.pp[k][0], d.pp[k][1]]; }
+      const a = cm.get(st);
+      return a && a[2] ? [+(a[0] / a[2]).toFixed(5), +(a[1] / a[2]).toFixed(5)] : null;
     });
     lines.push({
       id: (type === "tram" ? "T-" : "A-") + num,
