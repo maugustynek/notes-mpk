@@ -1,5 +1,5 @@
 // Netlify: /api/lines (wersja samodzielna: cały kod w jednym pliku)
-// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, z dokładnymi stanowiskami przystanków i przebiegiem tras.
+// Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, ze stanowiskami, przystankami na żądanie i przebiegiem tras.
 // Przetwarzanie danych GTFS bez zewnętrznych bibliotek.
 import { inflateRawSync } from "node:zlib";
 
@@ -184,10 +184,13 @@ function addFeed(zipBuffer, type, patterns, coords) {
   const addTrip = (trip, arr) => {
     const [num, dir, shape] = tripInfo.get(trip);
     arr.sort((x, y) => x[0] - y[0]);
-    const names = [], ids = [];
-    for (const [, id] of arr) {
+    const names = [], ids = [], req = [];
+    for (const [, id, pu, dof] of arr) {
       const nm = stopName.get(id) || id;
-      if (names[names.length - 1] !== nm) { names.push(nm); ids.push(id); }
+      // przystanek na żądanie: w GTFS pickup_type/drop_off_type 2 lub 3 (trzeba dać znak), albo "nż" w nazwie
+      const onReq = pu === "2" || pu === "3" || dof === "2" || dof === "3" || /\(n[żz]\)|\bn[żz]\b/i.test(nm);
+      if (names[names.length - 1] !== nm) { names.push(nm); ids.push(id); req.push(onReq ? 1 : 0); }
+      else if (onReq) req[req.length - 1] = 1;
     }
     if (names.length < 2) return;
     let used = usedStops.get(num);
@@ -197,10 +200,14 @@ function addFeed(zipBuffer, type, patterns, coords) {
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
     const g = local.get(num);
-    if (!g.has(group)) g.set(group, { total: 0, pats: new Map(), reps: new Map() });
+    if (!g.has(group)) g.set(group, { total: 0, pats: new Map(), reps: new Map(), reqs: new Map() });
     const gg = g.get(group);
     gg.total++;
     gg.pats.set(key, (gg.pats.get(key) || 0) + 1);
+    // ile kursów tego wariantu ma dany przystanek na żądanie
+    const rc = gg.reqs.get(key);
+    if (!rc) gg.reqs.set(key, req.slice());
+    else for (let i = 0; i < req.length; i++) rc[i] += req[i];
     // przykładowy kurs dla wzorca: stanowiska i przebieg trasy (wolimy kurs z przebiegiem)
     const r = gg.reps.get(key);
     if (!r || (!r.shape && shape)) gg.reps.set(key, { ids, shape });
@@ -216,20 +223,20 @@ function addFeed(zipBuffer, type, patterns, coords) {
     else { done.add(curTrip); addTrip(curTrip, cur); }
     cur = [];
   };
-  csvTable(files["stop_times.txt"], ["trip_id", "stop_sequence", "stop_id"], ([trip, seq, stop]) => {
+  csvTable(files["stop_times.txt"], ["trip_id", "stop_sequence", "stop_id", "pickup_type", "drop_off_type"], ([trip, seq, stop, pu, dof]) => {
     if (scattered || !tripInfo.has(trip)) return;
     if (trip !== curTrip) { flush(); curTrip = trip; }
-    cur.push([+seq, stop]);
+    cur.push([+seq, stop, pu, dof]);
   });
   flush();
   if (scattered) {
     local.clear();
     const all = new Map();
-    csvTable(files["stop_times.txt"], ["trip_id", "stop_sequence", "stop_id"], ([trip, seq, stop]) => {
+    csvTable(files["stop_times.txt"], ["trip_id", "stop_sequence", "stop_id", "pickup_type", "drop_off_type"], ([trip, seq, stop, pu, dof]) => {
       if (!tripInfo.has(trip)) return;
       let arr = all.get(trip);
       if (!arr) all.set(trip, (arr = []));
-      arr.push([+seq, stop]);
+      arr.push([+seq, stop, pu, dof]);
     });
     for (const [trip, arr] of all) addTrip(trip, arr);
   }
@@ -257,7 +264,10 @@ function addFeed(zipBuffer, type, patterns, coords) {
     const r = gg.reps.get(top);
     if (!r) continue;
     tops.push([top, r]);
-    geo.set(top, { pp: r.ids.map((sid) => { const ps = stopPos.get(sid); return ps ? [+ps[0].toFixed(5), +ps[1].toFixed(5), stopLabel.get(sid) || ""] : null; }) });
+    // na żądanie, gdy tak jest w co najmniej połowie kursów tego wariantu
+    const rc = gg.reqs.get(top), total = gg.pats.get(top) || 1;
+    const rq = rc ? rc.map((c) => (c * 2 >= total ? 1 : 0)) : null;
+    geo.set(top, { rq: rq && rq.some(Boolean) ? rq : null, pp: r.ids.map((sid) => { const ps = stopPos.get(sid); return ps ? [+ps[0].toFixed(5), +ps[1].toFixed(5), stopLabel.get(sid) || ""] : null; }) });
   }
   if (files["shapes.txt"]) {
     const want = new Map(); // shape_id -> [klucze wzorców]
@@ -319,7 +329,7 @@ function finishLines(patterns, type, coords) {
     const dirs = best.map((names, di) => {
       const d = { s: names.map((n) => stops.indexOf(n)) };
       const gm = ranked[di].geo && ranked[di].geo.get(bestKeys[di]);
-      if (gm) { if (gm.pp) d.pp = gm.pp; if (gm.p) { d.p = gm.p; d.c = gm.c; } }
+      if (gm) { if (gm.pp) d.pp = gm.pp; if (gm.rq) d.r = gm.rq; if (gm.p) { d.p = gm.p; d.c = gm.c; } }
       return d;
     });
     // położenie przystanku na linii: stanowisko z pierwszego kierunku, w którym występuje
