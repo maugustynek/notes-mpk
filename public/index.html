@@ -602,7 +602,9 @@ function viewLines() {
   if (ui.tab === "archive") return header("Notes MPK", { extra: tabs }) + `<main>${archiveBody()}</main>` + nav("lines");
   let body;
   if (!state.dataset) {
-    body = `<div class="empty"><h2>Brak danych o liniach</h2><p>Pobierz aktualną listę linii i przystanków z otwartych danych ZTP Kraków.</p><button class="btn" onclick="updateData()">Pobierz linie</button></div>`;
+    body = autoFetching || navigator.onLine !== false
+      ? `<div class="empty"><div class="spinner"></div><h2>Pobieram linie…</h2><p>Lista linii i przystanków z otwartych danych ZTP Kraków pojawi się za chwilę.</p></div>`
+      : `<div class="empty"><h2>Brak danych o liniach</h2><p>Połącz się z internetem, żeby pobrać linie i przystanki.</p><button class="btn" onclick="updateData()">Pobierz linie</button></div>`;
   } else {
     const q = norm(ui.query.trim());
     let lines = lineList(ui.tab);
@@ -962,7 +964,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.5</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.6</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1021,7 +1023,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.5</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.6</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1133,6 +1135,23 @@ function modal(html) {
 }
 function closeModal() { document.querySelector(".overlay")?.remove(); }
 
+// Linie są wspólne dla wszystkich kont na urządzeniu. Gdy jeszcze ich nie ma (pierwsze uruchomienie, nowa przeglądarka),
+// aplikacja pobiera je sama w tle, bez klikania.
+let autoFetching = false;
+async function autoFetchLines() {
+  if (autoFetching || state.dataset || !loggedIn() || navigator.onLine === false) return;
+  autoFetching = true;
+  showToast("Pobieram linie i przystanki…");
+  try {
+    const res = await fetch("/api/lines");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(data.lines) || !data.lines.length) throw new Error(data.error || `Błąd serwera (${res.status})`);
+    if (!state.dataset) { applyUpdate(data.lines); save(); refreshAfterSync(true); }
+    showToast("Linie gotowe.");
+    loadRegions().then(() => checkAchievements(true)).catch(() => {});
+  } catch (e) { showToast("Nie udało się pobrać linii. Spróbuj w zakładce Konto."); }
+  finally { autoFetching = false; }
+}
 async function updateData() {
   modal(`<div class="spinner"></div><p style="text-align:center; margin:0">Pobieranie aktualnych linii…<br><span class="muted">Może to potrwać kilkanaście sekund.</span></p>`);
   try {
@@ -1298,11 +1317,13 @@ function computeAchievements() {
   const lines = lineList(), doneL = lines.filter((l) => { const p = progress(l); return p.total && p.done === p.total; });
   for (const [g, name, icon] of LINE_STEPS) if (g < lines.length) add("l" + g, "lines", icon, name, `Zalicz w całości ${g} linii`, doneL.length, g);
   add("lall", "lines", "🚀", "Cały Kraków przejechany", "Zalicz w całości wszystkie linie", doneL.length, lines.length);
+  const trams = lines.filter((l) => l.type === "tram"), buses = lines.filter((l) => l.type === "bus");
   // linie, na których zaliczony jest co najmniej jeden przystanek
   const started = lines.filter((l) => progress(l).done > 0).length;
   for (const [g, name, icon] of STARTED_STEPS) if (g < lines.length) add("s" + g, "started", icon, name, `Zalicz choć jeden przystanek na ${g} liniach`, started, g);
   add("sall", "started", "🌟", "Choć raz każdą linią", "Zalicz choć jeden przystanek na każdej linii", started, lines.length);
-  const trams = lines.filter((l) => l.type === "tram"), buses = lines.filter((l) => l.type === "bus");
+  add("stram", "started", "🚋", "Tramwajowy smakosz", "Przejedź choć raz każdą linią tramwajową", trams.filter((l) => progress(l).done > 0).length, trams.length);
+  add("sbus", "started", "🚌", "Autobusowy smakosz", "Przejedź choć raz każdą linią autobusową", buses.filter((l) => progress(l).done > 0).length, buses.length);
   add("ltram", "lines", "🚋", "Dzwonek tramwaju", "Zalicz w całości wszystkie linie tramwajowe", doneL.filter((l) => l.type === "tram").length, trams.length);
   add("lbus", "lines", "🚌", "Autobusowy maratończyk", "Zalicz w całości wszystkie linie autobusowe", doneL.filter((l) => l.type === "bus").length, buses.length);
   // dzielnice: cały pasek zielony i cały złoty
@@ -2361,6 +2382,7 @@ function render() {
   else if (h === "#/osiagniecia") html = viewAchievements();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
+  if (!state.dataset) setTimeout(autoFetchLines, 0);
   document.body.classList.toggle("on-map", h === "#/mapa");
   if (document.getElementById("map")) initMap();
   if (ui.focusStop && h.startsWith("#/linia/")) {
