@@ -296,6 +296,8 @@
   .move-btns { display: flex; flex-direction: column; gap: 2px; }
   .move-btn { width: 28px; height: 15px; padding: 0; border: 1px solid var(--line); background: #f1efe9; border-radius: 5px; font-size: 9px; line-height: 1; color: var(--navy); cursor: pointer; }
   .move-btn:disabled { opacity: .3; cursor: default; }
+  .req-tag { display: inline-block; font-size: 10.5px; font-weight: 700; color: #8a5a00; background: #fff1c9; border: 1px solid #f0d58a; border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .pop .req-tag { margin: 4px 0 0; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -610,7 +612,7 @@ function viewLine(id) {
   const stops = order.map(([s, i]) => {
     const on = !!v[s];
     return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
-      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}</span>
+      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}${isReq(l, s) ? REQ_TAG : ""}</span>
       ${on && isDate(v[s]) ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
   }).join("");
   const first = order[0][0], last = order[order.length - 1][0];
@@ -671,17 +673,30 @@ function resolveStopKey(k) {
   return null;
 }
 function stopTypeTag(t) { return `<span class="stype ${t}">${t === "tram" ? "tramwaj" : "autobus"}</span>`; }
+// przystanki na żądanie linii (w którymkolwiek kierunku), z danych ZTP
+const reqCache = new WeakMap();
+function reqStops(l) {
+  if (reqCache.has(l)) return reqCache.get(l);
+  const set = new Set();
+  for (const d of l.dirs || []) if (d.r) d.r.forEach((f, k) => { if (f && d.s[k] >= 0) set.add(l.stops[d.s[k]]); });
+  reqCache.set(l, set);
+  return set;
+}
+const isReq = (l, name) => reqStops(l).has(name);
+const REQ_TAG = `<span class="req-tag" title="Przystanek na żądanie">na żądanie</span>`;
 function stopRows(q) {
   const idx = stopIndex();
   let keys = [...idx.keys()];
+  if (ui.stopsTab === "full") keys = keys.filter((k) => idx.get(k).every((l) => visitsOf(l.id)[keyName(k)]));
   if (q) keys = keys.filter((k) => norm(keyName(k)).includes(q));
   keys.sort((a, b) => keyName(a).localeCompare(keyName(b), "pl") || (keyType(a) === "tram" ? -1 : 1));
-  if (!keys.length) return `<div class="empty">Nic nie znaleziono.</div>`;
+  if (!keys.length) return `<div class="empty">${ui.stopsTab === "full" && !q ? "Żaden przystanek nie jest jeszcze zaliczony na wszystkich swoich liniach." : "Nic nie znaleziono."}</div>`;
   return keys.map((k) => {
     const ls = idx.get(k), n = keyName(k);
     const done = ls.filter((l) => visitsOf(l.id)[n]).length;
+    const req = ls.some((l) => isReq(l, n));
     return `<button class="stop-row" onclick="openStop(this.dataset.n)" data-n="${esc(k)}">
-      <span class="sr-main"><span class="sr-name">${esc(n)}</span><span class="sr-sub">${stopTypeTag(keyType(k))}${ls.length} ${plLines(ls.length)}</span></span>
+      <span class="sr-main"><span class="sr-name">${esc(n)}</span><span class="sr-sub">${stopTypeTag(keyType(k))}${ls.length} ${plLines(ls.length)}${req ? REQ_TAG : ""}</span></span>
       ${done ? `<span class="sr-done">✓ ${done}/${ls.length}</span>` : ""}</button>`;
   }).join("");
 }
@@ -689,11 +704,15 @@ const plLines = (n) => (n === 1 ? "linia" : n % 10 >= 2 && n % 10 <= 4 && (n % 1
 function openStop(k) { location.hash = "#/przystanek/" + encodeURIComponent(k); }
 function viewStops() {
   if (!state.dataset) return header("Przystanki") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Konto.</p></div></main>` + nav("stops");
-  const total = stopIndex().size;
-  return header("Przystanki") + `<main>
+  const idx = stopIndex(), total = idx.size;
+  const full = [...idx.keys()].filter((k) => idx.get(k).every((l) => visitsOf(l.id)[keyName(k)])).length;
+  ui.stopsTab ||= "all";
+  const tabs = `<div class="tabs"><button class="tab ${ui.stopsTab === "all" ? "active" : ""}" onclick="setStopsTab('all')">Wszystkie<span class="count">${total}</span></button><button class="tab ${ui.stopsTab === "full" ? "active" : ""}" onclick="setStopsTab('full')">Zaliczone w całości<span class="count">${full}</span></button></div>`;
+  return header("Przystanki", { extra: tabs }) + `<main>
     <input class="search" type="search" placeholder="Szukaj przystanku (${total})" value="${esc(ui.stopQuery)}" oninput="onStopSearch(this.value)" autocomplete="off">
     <div class="stop-list" id="stopList">${stopRows(norm(ui.stopQuery.trim()))}</div></main>` + nav("stops");
 }
+function setStopsTab(t) { ui.stopsTab = t; render(); window.scrollTo(0, 0); }
 let stopTimer;
 function onStopSearch(v) {
   ui.stopQuery = v;
@@ -710,7 +729,7 @@ function viewStop(rawKey) {
     const at = visitsOf(l.id)[name];
     const right = at ? `<span class="sc-state on"><span class="check-mini"></span>${isDate(at) ? `<span>${fmtDay(at)}<br>${fmtTime(at)}</span>` : ""}</span>`
                      : `<span class="sc-state"><span class="check-mini"></span></span>`;
-    return lineCard(l, null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
+    return lineCard(l, isReq(l, name) ? "na tej linii przystanek na żądanie" : null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
   };
   const other = stopIndex().has(stopKey(keyType(k) === "tram" ? "bus" : "tram", name)) ? stopKey(keyType(k) === "tram" ? "bus" : "tram", name) : null;
   return header(esc(name), { back: true }) + `<main>
@@ -926,7 +945,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.0</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.1</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1393,7 +1412,7 @@ function clearMapLines() { ui.mapLines = []; if (mapObj) mapObj.closePopup(); dr
 function toggleMapPanel() { ui.mapCollapsed = !ui.mapCollapsed; renderMapPanel(); }
 function stopPopup(id, i, label = "", mk = "") {
   const name = state.dataset.lines[id].stops[i], type = state.dataset.lines[id].type;
-  const title = `${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}`;
+  const title = `${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}${isReq(state.dataset.lines[id], name) ? `<br>${REQ_TAG}` : ""}`;
   // wszystkie linie na mapie (tego samego rodzaju), które zatrzymują się na tym przystanku
   const ids = [id, ...mapSel().filter((x) => x !== id && state.dataset.lines[x].type === type && state.dataset.lines[x].stops.includes(name))];
   if (ids.length === 1) {
@@ -1525,7 +1544,7 @@ function drawLines(fit) {
         ? { radius: sz.rOn, color: "#fff", weight: sz.w * 0.8, fillColor: GREEN, fillOpacity: 1 }
         : { radius: sz.r, color: x.color, weight: sz.w, fillColor: "#fff", fillOpacity: 1 });
       m.bindPopup(() => stopPopup(x.id, i, label, mk), { closeButton: false, minWidth: 180 });
-      m.bindTooltip(`${sel.length > 1 ? x.l.number + ": " : ""}${st}${label ? " " + label : ""}`, { direction: "top", offset: [0, -6] });
+      m.bindTooltip(`${sel.length > 1 ? x.l.number + ": " : ""}${st}${label ? " " + label : ""}${isReq(x.l, st) ? " (na żądanie)" : ""}`, { direction: "top", offset: [0, -6] });
       m.addTo(mapLayer);
       mapMarkers[mk] = m;
       mapShapes.push({ kind: "stop", obj: m, on, multi });
