@@ -276,6 +276,9 @@
   .stype.bus { background: var(--bus); }
   .plat-no { display: inline-block; font-size: 12px; font-weight: 800; background: #ece9e2; border-radius: 6px; padding: 0 6px; margin-left: 4px; color: var(--ink); }
   .plat-tip { font-size: 11px; font-weight: 700; padding: 2px 6px; }
+  .move-btns { display: flex; flex-direction: column; gap: 2px; }
+  .move-btn { width: 28px; height: 15px; padding: 0; border: 1px solid var(--line); background: #f1efe9; border-radius: 5px; font-size: 9px; line-height: 1; color: var(--navy); cursor: pointer; }
+  .move-btn:disabled { opacity: .3; cursor: default; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -905,7 +908,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.7</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.9</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1326,6 +1329,16 @@ function removeMapLine(id) {
   if (mapObj) mapObj.closePopup();
   drawLines(null);
 }
+// zamiana miejscami linii na liście (i kolejności rysowania na mapie)
+function moveMapLine(id, dir) {
+  const sel = mapSel(), i = sel.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= sel.length) return;
+  [sel[i], sel[j]] = [sel[j], sel[i]];
+  ui.mapLines = sel;
+  const list = document.querySelector(".mp-list"), y = list ? list.scrollTop : 0;
+  drawLines(null);
+  const l2 = document.querySelector(".mp-list"); if (l2) l2.scrollTop = y;
+}
 function clearMapLines() { ui.mapLines = []; if (mapObj) mapObj.closePopup(); drawLines(null); }
 function toggleMapPanel() { ui.mapCollapsed = !ui.mapCollapsed; renderMapPanel(); }
 function stopPopup(id, i, label = "", mk = "") {
@@ -1379,9 +1392,20 @@ function mapSizes() {
   return { r, rOn: r + 0.7, w: z <= 12 ? 1.8 : 2.2, line: 5 }; // grubość tras jak dotąd, stała
 }
 let mapShapes = []; // { kind: "base"|"green"|"stop", obj, on }
+// przesunięcie linii w bok o px pikseli (dla równoległych pasków); liczone przy bieżącym przybliżeniu
+function offsetPts(pts, px) {
+  if (!px || !mapObj) return pts;
+  const P = pts.map((p) => mapObj.latLngToLayerPoint(p));
+  return P.map((pt, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    return mapObj.layerPointToLatLng(L.point(pt.x - (dy / len) * px, pt.y + (dx / len) * px));
+  });
+}
 function restyleMap() {
   const sz = mapSizes();
   for (const x of mapShapes) {
+    if (x.kind === "stripe") { x.obj.setLatLngs(offsetPts(x.pts, x.px)); continue; }
     if (x.kind === "base") x.obj.setStyle({ weight: sz.line });
     else if (x.kind === "green") x.obj.setStyle({ weight: x.multi ? sz.line - 1 : sz.line + 1 });
     else if (x.kind === "casing") x.obj.setStyle({ weight: sz.line + 2.5 });
@@ -1406,20 +1430,21 @@ function drawLines(fit) {
     if (fit === "all" || fit === id) fitPts.push(...segs.flatMap((sg) => sg.pts), ...l.coords.filter(Boolean));
     return { id, l, v, segs, color: mapColor(id), base: segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts), green: segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts) };
   });
-  for (const x of prepared) if (x.base.length) mapShapes.push({ kind: "base", obj: L.polyline(x.base, { color: x.color, weight: sz.line, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer) });
+  // linia wyżej na liście jest rysowana na wierzchu, więc rysujemy od końca listy
+  const drawOrder = [...prepared].reverse();
+  for (const x of drawOrder) if (x.base.length) mapShapes.push({ kind: "base", obj: L.polyline(x.base, { color: x.color, weight: sz.line, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer) });
   const multi = prepared.length > 1;
   const GREEN = multi ? "#35a368" : "#1f8a4c";
   if (!multi) {
     for (const x of prepared) if (x.green.length) mapShapes.push({ kind: "green", obj: L.polyline(x.green, { color: GREEN, weight: sz.line + 1, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer) });
   } else {
-    // Odcinki między tymi samymi przystankami u kilku linii rysujemy jako jeden pas:
-    // środek zielony, jeśli choć jedna linia go zaliczyła (inaczej kolor pierwszej linii),
-    // a dookoła cienkie obwódki w kolorach wszystkich linii, które tamtędy jadą.
+    // Odcinki, którymi jedzie kilka wybranych linii (ten sam rodzaj, ta sama para przystanków, ta sama ulica),
+    // dzielimy na równoległe paski w kolorach tych linii, bez zieleni.
+    // Odcinek tylko jednej linii: zaliczony zielony z subtelną obwódką, niezaliczony w kolorze linii.
     const groups = new Map();
     for (const x of prepared) for (const sg of x.segs) {
       if (sg.pts.length < 2 || sg.a < 0 || sg.b < 0) continue;
       const A = x.l.stops[sg.a], Bn = x.l.stops[sg.b];
-      // ten sam rodzaj, ta sama para przystanków i ta sama ulica (środek odcinka w pobliżu)
       const mid = sg.pts[Math.floor(sg.pts.length / 2)];
       const key = x.l.type + "|" + (A < Bn ? A + "\u0001" + Bn : Bn + "\u0001" + A) + "|" + mid[0].toFixed(3) + "," + mid[1].toFixed(3);
       let g = groups.get(key);
@@ -1427,19 +1452,22 @@ function drawLines(fit) {
       if (!g.lines.some((y) => y.id === x.id)) g.lines.push(x);
       if (x.v[A] && x.v[Bn]) g.done = true;
     }
-    const RING = 2.2;
     for (const g of groups.values()) {
-      const shared = g.lines.length > 1;
-      if (!shared && !g.done) continue; // zwykły odcinek jednej linii: już narysowany w jej kolorze
-      const rings = g.done ? g.lines : g.lines.slice(1);
-      const core = g.done ? sz.line - 1 : sz.line;
-      for (let k = rings.length; k >= 1; k--) {
-        mapShapes.push({ kind: "band", obj: L.polyline(g.pts, { color: rings[k - 1].color, weight: core + 2 * RING * k, opacity: g.done && !shared ? 0.7 : 0.9, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+      const k = g.lines.length;
+      if (k === 1) {
+        if (!g.done) continue; // już narysowany w kolorze linii
+        mapShapes.push({ kind: "casing", obj: L.polyline(g.pts, { color: g.lines[0].color, weight: sz.line + 2.5, opacity: 0.45, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+        mapShapes.push({ kind: "band", obj: L.polyline(g.pts, { color: GREEN, weight: sz.line - 1, opacity: 1, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+        continue;
       }
-      mapShapes.push({ kind: "band", obj: L.polyline(g.pts, { color: g.done ? GREEN : g.lines[0].color, weight: core, opacity: 1, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+      const w = Math.max(3, 7 / k); // szerokość jednego paska w pikselach
+      g.lines.forEach((x, i) => {
+        const px = (i - (k - 1) / 2) * w;
+        mapShapes.push({ kind: "stripe", pts: g.pts, px, obj: L.polyline(offsetPts(g.pts, px), { color: x.color, weight: w + 0.4, opacity: 1, lineJoin: "round", lineCap: "butt", interactive: false }).addTo(mapLayer) });
+      });
     }
   }
-  for (const x of prepared) {
+  for (const x of drawOrder) {
     platformsOf(x.l).forEach(({ si: i, c, label }, n) => {
       const st = x.l.stops[i];
       const mk = x.id + "|" + i + "|" + n;
@@ -1477,7 +1505,7 @@ function renderMapPanel() {
       <span class="badge ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>
       <button class="brush-btn" onclick="pickLineColor('${esc(id)}')" aria-label="Zmień kolor linii" title="Zmień kolor">${ICON.brush}</button>
       <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}</span></span>
-      <span class="map-card-btns"><button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
+      <span class="map-card-btns">${sel.length > 1 ? `<span class="move-btns"><button class="move-btn" onclick="moveMapLine('${esc(id)}', -1)" ${sel.indexOf(id) === 0 ? "disabled" : ""} aria-label="Przesuń w górę">▲</button><button class="move-btn" onclick="moveMapLine('${esc(id)}', 1)" ${sel.indexOf(id) === sel.length - 1 ? "disabled" : ""} aria-label="Przesuń w dół">▼</button></span>` : ""}<button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
       <button class="rev-mini" onclick="removeMapLine('${esc(id)}')" aria-label="Usuń z mapy">×</button></span></div>`;
   };
   box.innerHTML = `<div class="map-panel">
