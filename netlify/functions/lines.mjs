@@ -451,6 +451,28 @@ export function shapeForStops(line, stopPts) {
 }
 
 
+// Diagnostyka: surowe warianty kursów jednej linii (do sprawdzania, jak ZTP opisuje trasę).
+export const PARSER_VERSION = 3;
+export function debugLine(zipBuffers, num) {
+  return zipBuffers.map((buf, fi) => {
+    const files = readZip(buf, ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]);
+    const routes = new Set(), names = new Map(), trips = new Map();
+    csvTable(files["routes.txt"], ["route_id", "route_short_name", "route_long_name"], ([id, sh, lg]) => { if ((sh || lg || id).trim() === num) routes.add(id); });
+    if (!routes.size) return { feed: fi, found: false };
+    csvTable(files["stops.txt"], ["stop_id", "stop_name"], ([id, n]) => names.set(id, (n || "").trim()));
+    csvTable(files["trips.txt"], ["trip_id", "route_id", "direction_id", "shape_id", "trip_headsign", "service_id"], ([t, r, d, sh, hs, sv]) => { if (routes.has(r)) trips.set(t, { r, d, sh, hs, sv, st: [] }); });
+    csvTable(files["stop_times.txt"], ["trip_id", "stop_sequence", "stop_id", "pickup_type", "drop_off_type"], ([t, q, sid, pu, dof]) => { const x = trips.get(t); if (x) x.st.push([+q, names.get(sid) || sid, pu, dof]); });
+    const pats = new Map();
+    for (const x of trips.values()) {
+      x.st.sort((a, b) => a[0] - b[0]);
+      const k = `route=${x.r} dir=${x.d} headsign=${x.hs} | ` + x.st.map((s) => s[1]).join(" > ");
+      pats.set(k, (pats.get(k) || 0) + 1);
+    }
+    return { feed: fi, found: true, routes: [...routes], trips: trips.size, patterns: [...pats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, c]) => `${c}× ${k}`) };
+  });
+}
+
+
 // Tramwaje, autobusy MPK oraz autobusy Mobilis (osobny plik ZTP).
 const FEEDS = [
   { type: "tram", urls: ["https://gtfs.ztp.krakow.pl/GTFS_KRK_T.zip"] },
@@ -463,12 +485,18 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-export async function handleLines() {
+export async function handleLines(req) {
   try {
+    const dbg = req && req.url ? new URL(req.url).searchParams.get("debug") : null;
+    if (dbg) {
+      const all = await Promise.all(FEEDS.flatMap((f) => f.urls.map(async (u) => ({ url: u, buf: await download(u) }))));
+      const out = all.map(({ url, buf }) => ({ url, ...debugLine([buf], dbg)[0] }));
+      return new Response(JSON.stringify({ parser: PARSER_VERSION, line: dbg, feeds: out }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Netlify-CDN-Cache-Control": "no-store" } });
+    }
     const buffers = await Promise.all(FEEDS.map((f) => Promise.all(f.urls.map(download))));
     const lines = [];
     FEEDS.forEach((f, i) => lines.push(...buildLines(buffers[i], f.type)));
-    return new Response(JSON.stringify({ generatedAt: new Date().toISOString(), lines }), {
+    return new Response(JSON.stringify({ parser: PARSER_VERSION, generatedAt: new Date().toISOString(), lines }), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-cache",
@@ -485,6 +513,6 @@ export async function handleLines() {
   }
 }
 
-export default async () => handleLines();
+export default async (req) => handleLines(req);
 
 export const config = { path: "/api/lines" };
