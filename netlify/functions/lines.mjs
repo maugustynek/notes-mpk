@@ -199,7 +199,10 @@ function addFeed(zipBuffer, type, patterns, coords) {
     const isLoop = names[0] === names[names.length - 1];
     // bez direction_id: kierunek = (pętla początkowa → pętla końcowa) w tej kolejności,
     // żeby kurs „tam” i „z powrotem” nie trafiały do jednej grupy (np. 108 wraca na Bronowice Małe inną trasą)
-    const group = dir !== null ? "d" + dir : isLoop ? "o" + names[0] + "|" + names[1] : "t" + names[0] + "|" + names[names.length - 1];
+    // Kierunku nie bierzemy z direction_id, bo ZTP potrafi dać ten sam kierunek kursom „tam” i „z powrotem”
+    // (tak jest np. w 108 Mobilisu). Grupa = pętla początkowa → pętla końcowa; w linii okrężnej także drugi przystanek.
+    void dir;
+    const group = isLoop ? "o" + names[0] + "|" + names[1] : "t" + names[0] + "|" + names[names.length - 1];
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
     const g = local.get(num);
@@ -452,7 +455,7 @@ export function shapeForStops(line, stopPts) {
 
 
 // Diagnostyka: surowe warianty kursów jednej linii (do sprawdzania, jak ZTP opisuje trasę).
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 export function debugLine(zipBuffers, num) {
   return zipBuffers.map((buf, fi) => {
     const files = readZip(buf, ["routes.txt", "trips.txt", "stop_times.txt", "stops.txt"]);
