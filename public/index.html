@@ -342,6 +342,7 @@
   .dir-note { font-size: 12.5px; color: var(--muted); background: #f6f4ef; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
   .pop-sub { font-size: 12px; color: var(--muted); margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
   .plat-tip { cursor: pointer; }
+  .leaflet-tooltip.all-tip { font-size: 11px; padding: 1px 5px; opacity: 0.92; }
   .profile-links { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
   .profile-links .profile-ach { margin: 0; }
   .plink { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-size: 14px; }
@@ -996,7 +997,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.9</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.0</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1044,7 +1045,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.9</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.0</p>
   </main>` + nav("data");
 }
 // ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
@@ -1539,7 +1540,51 @@ function regionsHtml() {
 
 // ================= Mapa =================
 const KRAKOW = [50.0614, 19.9372];
-let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null, stopPlatLayer = null;
+let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null, stopPlatLayer = null, allStopsLayer = null, allPlatCache = null;
+// ---------- wszystkie przystanki na mapie (bez wyszukiwania) ----------
+// Po przybliżeniu mapa pokazuje każde stanowisko (np. „Rondo Czyżyńskie 03”); kliknięcie działa jak wyszukanie przystanku.
+const ALL_STOPS_ZOOM = 15, ALL_LABELS_ZOOM = 16;
+function allPlatforms() {
+  const key = state.dataset ? state.dataset.fetchedAt : null;
+  if (allPlatCache && allPlatCache.key === key) return allPlatCache.list;
+  const map = new Map();
+  for (const l of lineList()) for (const pl of platformsOf(l)) {
+    const name = l.stops[pl.si]; if (!name) continue;
+    const k = stopKey(l.type, name), id = k + "|" + pl.c[0].toFixed(5) + "," + pl.c[1].toFixed(5);
+    if (!map.has(id)) map.set(id, { c: pl.c, k, name, label: pl.label, type: l.type, lines: [] });
+    const o = map.get(id); if (!o.lines.includes(l.number)) o.lines.push(l.number);
+  }
+  const list = [...map.values()];
+  list.forEach((o) => o.lines.sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b)));
+  allPlatCache = { key, list };
+  return list;
+}
+function drawAllStops() {
+  if (!mapObj || !state.dataset) return;
+  if (!allStopsLayer) {
+    if (!mapObj.getPane("allstops")) { mapObj.createPane("allstops"); mapObj.getPane("allstops").style.zIndex = 390; }
+    allStopsLayer = L.layerGroup().addTo(mapObj);
+  }
+  allStopsLayer.clearLayers();
+  const z = mapObj.getZoom();
+  if (z < ALL_STOPS_ZOOM) return;
+  const b = mapObj.getBounds().pad(0.15);
+  const vis = allPlatforms().filter((o) => b.contains(o.c) && o.k !== ui.mapStop);
+  const labels = z >= ALL_LABELS_ZOOM && vis.length <= 350;
+  for (const o of vis) {
+    const m = L.circleMarker(o.c, { pane: "allstops", radius: z >= 17 ? 6 : 5, color: "#fff", weight: 2, fillColor: o.type === "tram" ? "#c8102e" : "#1d4478", fillOpacity: 0.9 });
+    const txt = `${o.name}${o.label ? " " + o.label : ""}`;
+    if (labels) m.bindTooltip(esc(txt), { permanent: true, interactive: true, direction: "right", offset: [6, 0], className: "plat-tip all-tip" });
+    else m.bindTooltip(`${esc(txt)} · ${o.type === "tram" ? "tram" : "bus"} ${esc(o.lines.join(", "))}`, { direction: "top", offset: [0, -6] });
+    m.on("click", (e) => { L.DomEvent.stop(e); openStopFromMap(o); });
+    if (labels) m.on("tooltipopen", (e) => { const el = e.tooltip.getElement(); if (el && !el._wired) { el._wired = true; L.DomEvent.on(el, "click", (ev) => { L.DomEvent.stop(ev); openStopFromMap(o); }); } });
+    allStopsLayer.addLayer(m);
+  }
+}
+// to samo, co wybranie przystanku w wyszukiwarce, ale bez przeskakiwania widoku mapy
+function openStopFromMap(o) {
+  pickMapStop(o.k, { keepView: true, at: o.c, label: o.label });
+}
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (leafletReady) return leafletReady;
@@ -1664,7 +1709,7 @@ function viewMap() {
     <div id="mapCard"></div></div>` + nav("map");
 }
 function initMap() {
-  mapObj = null; stopMarker = null; stopPlatLayer = null;
+  mapObj = null; stopMarker = null; stopPlatLayer = null; allStopsLayer = null;
   loadLeaflet().then(() => {
     const el = document.getElementById("map");
     if (!el) return;
@@ -1675,12 +1720,14 @@ function initMap() {
     mapObj.on("click", () => { const r = document.getElementById("mapResults"); if (r) r.innerHTML = ""; if (ui.mapFiltersOpen) toggleMapFilters(); });
     renderMapFilters();
     mapObj.on("zoomend", restyleMap);
+    mapObj.on("moveend", drawAllStops);
     mapObj.on("zoomend", () => el.classList.toggle("reg-small", mapObj.getZoom() < 12));
     el.classList.toggle("reg-small", mapObj.getZoom() < 12);
     regionLayer = null;
     drawRegions();
+    drawAllStops();
     if (mapSel().length) drawLines(ui.mapFitId || "all");
-    else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+    else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
     ui.mapFitId = null;
   }).catch((e) => {
     const m = document.getElementById("mapMsg");
@@ -1747,7 +1794,7 @@ function stopPos(k) {
   if (!pls.length) return null;
   return [pls.reduce((a, p) => a + p.c[0], 0) / pls.length, pls.reduce((a, p) => a + p.c[1], 0) / pls.length];
 }
-function pickMapStop(name) {
+function pickMapStop(name, opt = {}) {
   const q = document.getElementById("mapq");
   q.value = ""; q.blur();
   document.getElementById("mapResults").innerHTML = "";
@@ -1763,9 +1810,15 @@ function pickMapStop(name) {
     .bindPopup(() => stopLinesPopup(name, pl.label), { closeButton: false, minWidth: 210, maxWidth: 260 }))).addTo(mapObj);
   stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
   stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
-  mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
-  stopMarker.openPopup();
+  if (opt.keepView) {
+    // kliknięto stanowisko na mapie: okienko z liniami otwiera się przy klikniętym stanowisku
+    L.popup({ closeButton: false, minWidth: 210, maxWidth: 260, autoPanPaddingTopLeft: [12, 100], autoPanPaddingBottomRight: [12, 110] }).setLatLng(opt.at).setContent(stopLinesPopup(name, opt.label)).openOn(mapObj);
+  } else {
+    mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
+    stopMarker.openPopup();
+  }
   renderMapPanel();
+  drawAllStops();
 }
 function stopLinesPopup(name, label = "") {
   const k = name; name = keyName(k);
@@ -1782,8 +1835,9 @@ function clearStopPin() {
   ui.mapStop = null;
   if (mapObj) mapObj.closePopup();
   renderMapPanel();
+  drawAllStops();
   const msg = document.getElementById("mapMsg");
-  if (msg && !mapSel().length) msg.innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+  if (msg && !mapSel().length) msg.innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
 }
 function removeMapLine(id) {
   ui.mapLines = mapSel().filter((x) => x !== id);
@@ -1951,7 +2005,7 @@ function drawLines(fit) {
     });
   }
   if (fit && fitPts.length) mapObj.fitBounds(L.latLngBounds(fitPts), { paddingTopLeft: [30, 80], paddingBottomRight: [30, ui.mapCollapsed ? 90 : 170] });
-  document.getElementById("mapMsg").innerHTML = sel.length || stopMarker ? "" : `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
+  document.getElementById("mapMsg").innerHTML = sel.length || stopMarker ? "" : `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
   ui.mapSimplified = simplified;
   renderMapPanel();
 }
