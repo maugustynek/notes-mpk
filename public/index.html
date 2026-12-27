@@ -337,6 +337,8 @@
   .ach.gold .ach-date { color: #a67c00; }
   .ach-prog { height: 6px; background: #ece9e2; border-radius: 99px; overflow: hidden; margin-top: 3px; }
   .ach-prog i { display: block; height: 100%; background: var(--navy-2); border-radius: 99px; }
+  .guest-box { max-width: 420px; margin: 14px auto 0; text-align: center; }
+  .guest-box p { font-size: 13px; color: var(--muted); margin: 8px 6px 0; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -581,6 +583,7 @@ function navHtml(active) {
 }
 function accChip() {
   if (!loggedIn()) return "";
+  if (isGuest()) return `<button class="acc-chip" onclick="location.hash='#/dane'" aria-label="Konto"><span>Gość</span> ▾</button>`;
   const n = pendingCount();
   return `<button class="acc-chip" onclick="location.hash='#/dane'" aria-label="Konto">${active && active.role === "follower" ? "👁 " : ""}<span>${esc(active ? active.name : "Wybierz konto")}</span> ▾${n ? `<span class="dot-badge">${n}</span>` : ""}</button>`;
 }
@@ -937,7 +940,33 @@ function inboxHtml() {
         <span class="note-t"><b>${esc(x.acc.ownerName)}</b> zaprasza Cię do edycji konta <b>${esc(x.acc.name)}</b></span>
         <span class="pbtns"><button class="mini-btn ok" onclick="accAction('acceptInvite', { id: '${esc(x.acc.id)}' }, 'Możesz teraz edytować to konto.')">Przyjmij</button><button class="mini-btn" onclick="accAction('declineInvite', { id: '${esc(x.acc.id)}' })">Odrzuć</button></span></div>`).join("");
 }
+function viewGuestData() {
+  const d = state.dataset;
+  const a = achSummary();
+  return header("Konto", { noChip: true }) + `<main>
+    <section class="profile">
+      <div class="profile-top"><span class="profile-avatar">${ICON.data}</span>
+        <div class="profile-id"><h2>Gość</h2><span class="profile-sync" style="opacity:.85">Zapisy tylko na tym urządzeniu. Bez obserwowania i synchronizacji.</span></div></div>
+      <button class="profile-ach" style="margin-top:14px" onclick="location.hash='#/osiagniecia'">🏆 <span>Osiągnięcia</span><em>${a.done} / ${a.total} ›</em></button>
+      <div class="profile-actions">
+        <button class="btn" onclick="guestToAuth('register')">Załóż konto</button>
+        <button class="btn secondary" onclick="guestToAuth('login')">Zaloguj się</button>
+      </div>
+      <p class="profile-sync" style="margin-top:10px; opacity:.85">Po założeniu konta lub zalogowaniu Twój postęp z trybu gościa przejdzie na konto.</p>
+    </section>
+    <div class="section-title">Linie i przystanki</div>
+    <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
+      <button class="btn block" onclick="updateData()">${d ? "Aktualizuj dane" : "Pobierz linie"}</button></div>
+    <div class="section-title">Kopia zapasowa</div>
+    <div class="card"><p>W trybie gościa zapisy są tylko na tym urządzeniu, więc rób czasem kopię. Import dodaje zapisy z kopii, niczego nie usuwa.</p>
+      <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
+    ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
+    <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.5</p>
+  </main>` + nav("data");
+}
 function viewData() {
+  if (isGuest()) return viewGuestData();
   const d = state.dataset;
   if (!meInfo) refreshMe();
   const m = meInfo || { accounts: [], editing: [], following: [], invites: [], requested: [], user: { username: auth.username } };
@@ -992,7 +1021,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.4</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.5</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1250,6 +1279,7 @@ const DISTRICT_ACH = {
 };
 const VISIT_STEPS = [[25, "Rozgrzewka", "🚶"], [50, "Bywalec przystanków", "🚏"], [100, "Setka na liczniku", "💯"], [200, "Łowca słupków", "🎯"], [500, "Krakowski nomada", "🧭"], [1000, "Tysiąc przystanków", "🗺️"]];
 const FULL_STEPS = [[25, "Perfekcjonista", "✨"], [50, "Dokładny jak rozkład", "🕰️"], [100, "Złota setka", "🥇"], [200, "Pedant tras", "📐"], [500, "Mistrz kasownika", "🎫"], [1000, "Legenda MPK", "👑"]];
+const STARTED_STEPS = [[25, "Wsiadam i jadę", "🎟️"], [50, "Kolekcjoner numerków", "🔢"], [75, "Miejski obieżyświat", "🧳"], [100, "Setka numerów", "📟"], [150, "Linijny zbieracz", "🗂️"], [200, "Znam każdy numer", "🧠"]];
 const LINE_STEPS = [[25, "Na dobrej trasie", "🛤️"], [50, "Rozkład w małym palcu", "📅"], [75, "Weteran zajezdni", "🏭"], [100, "Sto linii, sto przygód", "🎉"], [150, "Król pętli", "🔁"], [200, "Władca sieci", "🕸️"]];
 function computeAchievements() {
   if (!state.dataset) return [];
@@ -1268,6 +1298,10 @@ function computeAchievements() {
   const lines = lineList(), doneL = lines.filter((l) => { const p = progress(l); return p.total && p.done === p.total; });
   for (const [g, name, icon] of LINE_STEPS) if (g < lines.length) add("l" + g, "lines", icon, name, `Zalicz w całości ${g} linii`, doneL.length, g);
   add("lall", "lines", "🚀", "Cały Kraków przejechany", "Zalicz w całości wszystkie linie", doneL.length, lines.length);
+  // linie, na których zaliczony jest co najmniej jeden przystanek
+  const started = lines.filter((l) => progress(l).done > 0).length;
+  for (const [g, name, icon] of STARTED_STEPS) if (g < lines.length) add("s" + g, "started", icon, name, `Zalicz choć jeden przystanek na ${g} liniach`, started, g);
+  add("sall", "started", "🌟", "Choć raz każdą linią", "Zalicz choć jeden przystanek na każdej linii", started, lines.length);
   const trams = lines.filter((l) => l.type === "tram"), buses = lines.filter((l) => l.type === "bus");
   add("ltram", "lines", "🚋", "Dzwonek tramwaju", "Zalicz w całości wszystkie linie tramwajowe", doneL.filter((l) => l.type === "tram").length, trams.length);
   add("lbus", "lines", "🚌", "Autobusowy maratończyk", "Zalicz w całości wszystkie linie autobusowe", doneL.filter((l) => l.type === "bus").length, buses.length);
@@ -1307,7 +1341,7 @@ function viewAchievements() {
   if (!regions) loadRegions().then(() => { checkAchievements(true); if (location.hash === "#/osiagniecia") refreshAfterSync(true); }).catch(() => {});
   const list = computeAchievements(), got = lsGet(achKey(), {}) || {};
   const done = list.filter((a) => a.done || got[a.id]).length;
-  const cats = [["dist", "Dzielnice Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["lines", "Linie"]];
+  const cats = [["dist", "Dzielnice Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["started", "Linie rozpoczęte (choć jeden przystanek)"], ["lines", "Linie zaliczone w całości"]];
   const card = (a) => {
     const ok = a.done || got[a.id], pct = a.goal ? Math.round((a.cur / a.goal) * 100) : 0;
     return `<div class="ach ${ok ? "ok" : ""} ${a.cat === "dist" && a.id.endsWith("z") ? "gold" : ""}">
@@ -1879,7 +1913,39 @@ let auth = lsGet(AUTH_KEY, null) || {};      // { token, username }
 let meInfo = lsGet(ME_KEY, null);            // odpowiedź serwera: konta, obserwowane, zaproszenia
 let active = lsGet(ACTIVE_KEY, null);        // { id, name, role, ownerName }
 const ROLE_NAME = { owner: "Twoje", editor: "edytujesz", follower: "obserwujesz" };
-const loggedIn = () => !!auth.token;
+const loggedIn = () => !!auth.token || !!auth.guest;
+const isGuest = () => !!auth.guest;
+// Gość: zapisy tylko na tym urządzeniu, bez serwera, bez obserwowania.
+const GUEST_ACC = { id: "guest", name: "Gość", role: "owner", ownerName: "", guest: true };
+const countVisits = (d) => Object.values((d && d.visits) || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0);
+const guestPending = () => !!ui.guestData && countVisits(ui.guestData) > 0;
+const localCount = () => (guestPending() ? countVisits(ui.guestData) : legacyCount());
+async function localDataForUpload() { return guestPending() ? ui.guestData : await legacyWithOldSync(); }
+function clearLocalData() { localStorage.removeItem("notes-mpk-sync"); localStorage.removeItem(ACC_PREFIX + "guest"); ui.guestData = null; }
+function startGuest() {
+  auth = { guest: true }; lsSet(AUTH_KEY, auth);
+  active = { ...GUEST_ACC }; lsSet(ACTIVE_KEY, active);
+  // gość dostaje zapisy, które były już na tym urządzeniu (sprzed kont albo z poprzedniego trybu gościa)
+  const prev = ui.guestData || lsGet(ACC_PREFIX + "guest", null) || (legacyCount() ? legacyData : null);
+  setAccFields(prev);
+  ui.guestData = null;
+  save(true); location.hash = "#/"; render();
+  loadRegions().then(() => checkAchievements(true)).catch(() => {});
+}
+// przejście z trybu gościa do rejestracji lub logowania; zapisy gościa idą na konto
+function guestToAuth(mode) {
+  save(true);
+  ui.guestData = accFields();
+  auth = {}; lsSet(AUTH_KEY, null);
+  active = null; lsSet(ACTIVE_KEY, null);
+  ui.authMode = mode; location.hash = "#/"; render();
+}
+function exitGuest() {
+  const n = countVisits(accFields());
+  const o = modal(`<h2>Wyjść z trybu gościa?</h2><p class="muted">${n ? `Zapisy z tego urządzenia (${n} zaliczonych przystanków) zostaną usunięte. Jeśli chcesz je zachować, najpierw załóż konto albo zrób eksport.` : "Wrócisz do ekranu logowania."}</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn warn-btn" id="egGo">Wyjdź</button></div>`);
+  o.querySelector("#egGo").onclick = () => { closeModal(); logoutLocal(); ui.authMode = "register"; location.hash = "#/"; render(); };
+}
 const canEdit = () => !!active && (active.role === "owner" || active.role === "editor");
 const readOnly = () => !!active && active.role === "follower";
 const pendingCount = () => (meInfo ? meInfo.accounts.reduce((n, a) => n + a.requests.length, 0) + meInfo.invites.length : 0);
@@ -1898,7 +1964,7 @@ async function api(action, body = {}) {
 }
 const allAccessible = () => (meInfo ? [...meInfo.accounts, ...meInfo.editing, ...meInfo.following.filter((f) => f.role === "follower")] : []);
 async function refreshMe(quiet) {
-  if (!loggedIn()) return;
+  if (!auth.token) return;
   try {
     meInfo = await api("me"); lsSet(ME_KEY, meInfo);
     const all = allAccessible();
@@ -1946,12 +2012,12 @@ function reconcileArchive() {
 // ---------- synchronizacja aktywnego konta ----------
 let syncTimer = null, syncBusy = false, syncAgain = false, syncInfo = { state: null, last: null, error: null };
 function scheduleSync(delay = 1500) {
-  if (!loggedIn() || !active) return;
+  if (!auth.token || !active) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, delay);
 }
 async function runSync(manual) {
-  if (!loggedIn() || !active) return;
+  if (!auth.token || !active) return;
   if (syncBusy) { syncAgain = true; return; }
   syncBusy = true;
   const id = active.id;
@@ -1998,7 +2064,7 @@ function updateSyncBox() { const el = document.getElementById("syncStatus"); if 
 // ---------- logowanie, rejestracja, reset hasła ----------
 function viewAuth() {
   const m = ui.authMode || "register";
-  const legacy = legacyCount();
+  const legacy = localCount();
   const tabs = `<div class="auth-tabs"><button class="${m === "register" ? "on" : ""}" onclick="setAuthMode('register')">Załóż konto</button><button class="${m === "login" ? "on" : ""}" onclick="setAuthMode('login')">Zaloguj się</button></div>`;
   let form;
   if (m === "register") {
@@ -2022,7 +2088,9 @@ function viewAuth() {
       <button class="linkbtn" style="color:var(--navy)" onclick="setAuthMode('login')">Wróć do logowania</button>`;
   }
   return `<div class="auth"><div class="auth-logo"><img src="icon-192.png" alt=""><h1>Notes MPK</h1><p>Twoje zaliczone linie i przystanki w Krakowie</p></div>
-    <div class="auth-card">${m === "reset" ? "<h2>Nowe hasło</h2>" : tabs}${form}<p id="authErr" class="auth-err"></p></div></div>`;
+    <div class="auth-card">${m === "reset" ? "<h2>Nowe hasło</h2>" : tabs}${form}<p id="authErr" class="auth-err"></p></div>
+    <div class="guest-box">${ui.guestData ? `<button class="btn secondary block" onclick="startGuest()">← Wróć do trybu gościa</button>` : `<button class="btn secondary block" onclick="startGuest()">Kontynuuj jako gość</button>
+      <p>Bez zakładania konta. Zapisy zostają tylko na tym urządzeniu, bez obserwowania i synchronizacji. Konto możesz założyć później, a postęp przejdzie na nie.</p>`}</div></div>`;
 }
 function setAuthMode(m) { ui.authMode = m; render(); }
 const val = (id) => (document.getElementById(id) || {}).value || "";
@@ -2044,12 +2112,12 @@ async function doRegister() {
   if (pw !== val("ap2")) return authError("Hasła się różnią.");
   authBusy();
   try {
-    const data = legacyCount() || lsGet("notes-mpk-sync", null) ? await legacyWithOldSync() : null;
+    const data = localCount() || lsGet("notes-mpk-sync", null) ? await localDataForUpload() : null;
     const out = await api("register", { username, password: pw, accountName: val("aa").trim() || username, data });
     auth = { token: out.token, username }; lsSet(AUTH_KEY, auth);
     await refreshMe(true);
     const acc = meInfo && meInfo.accounts.find((a) => a.id === out.accountId);
-    if (acc) { localStorage.removeItem("notes-mpk-sync"); await activate(acc); }
+    if (acc) { clearLocalData(); await activate(acc); }
     else render();
     showRecovery(out.recoveryCode, true, () => { if (!acc) askFirstAccount(out.accountError, data); });
   } catch (e) { authError(e.message); }
@@ -2062,7 +2130,7 @@ function askFirstAccount(err, data) {
     try {
       const out = await api("createAccount", { name: o.querySelector("#fa").value, data });
       meInfo = out.me; lsSet(ME_KEY, meInfo);
-      localStorage.removeItem("notes-mpk-sync");
+      if (data) clearLocalData();
       closeModal();
       await activate(meInfo.accounts.find((a) => a.id === out.id));
     } catch (e) { o.querySelector("#faErr").textContent = e.message; }
@@ -2073,19 +2141,19 @@ async function afterLogin(token, username) {
   active = null; lsSet(ACTIVE_KEY, null);
   await refreshMe(true);
   const own = meInfo ? meInfo.accounts : [];
-  if (!own.length && !allAccessible().length) { render(); askFirstAccount("", legacyCount() ? legacyData : null); return; }
+  if (!own.length && !allAccessible().length) { render(); askFirstAccount("", localCount() ? await localDataForUpload() : null); return; }
   if (!active) { const first = own[0] || allAccessible()[0]; await activate(first); }
-  if (legacyCount() && own.length) {
-    const o = modal(`<h2>Zapisy z tego urządzenia</h2><p class="muted">Na tym urządzeniu jest ${legacyCount()} zaliczonych przystanków sprzed wprowadzenia kont. Do którego konta je dodać?</p>
+  if (localCount() && own.length) {
+    const o = modal(`<h2>Zapisy z tego urządzenia</h2><p class="muted">Na tym urządzeniu jest ${localCount()} zaliczonych przystanków ${guestPending() ? "z trybu gościa" : "sprzed wprowadzenia kont"}. Do którego konta je dodać?</p>
       <select id="lgAcc" class="search">${own.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select>
       <div class="actions"><button class="btn secondary" id="lgNo">Pomiń</button><button class="btn" id="lgYes">Dodaj</button></div>
       <p class="muted" style="font-size:12px">„Pomiń” usunie te zapisy z tego urządzenia.</p>`);
     o.querySelector("#lgYes").onclick = async () => {
       const id = o.querySelector("#lgAcc").value;
-      try { await api("sync", { id, data: await legacyWithOldSync() }); localStorage.removeItem("notes-mpk-sync"); closeModal(); await activate(own.find((a) => a.id === id)); showToast("Zapisy dodane."); }
+      try { await api("sync", { id, data: await localDataForUpload() }); clearLocalData(); closeModal(); await activate(own.find((a) => a.id === id)); showToast("Zapisy dodane."); }
       catch (e) { showToast(e.message); }
     };
-    o.querySelector("#lgNo").onclick = () => { closeModal(); save(true); };
+    o.querySelector("#lgNo").onclick = () => { closeModal(); clearLocalData(); save(true); };
   }
 }
 async function doLogin() {
