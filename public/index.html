@@ -260,6 +260,22 @@
   .sw.on { box-shadow: 0 0 0 3px var(--ink); }
   .custom-color { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; padding: 8px 0; }
   .custom-color input { width: 56px; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; }
+  .all-btn { margin-top: 10px; padding: 10px; font-size: 14px; }
+  .pop-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .pop-row { display: flex; align-items: center; gap: 8px; }
+  .pop-row .badge.mini { min-width: 38px; height: 26px; font-size: 13px; border-radius: 6px; }
+  .pop-row-s { flex: 1; text-align: left; font-size: 12px; color: var(--muted); }
+  .pop-row-s.on { color: var(--done); font-weight: 600; }
+  .mp-pin { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .pin-only { position: absolute; bottom: calc(70px + var(--safe-b)); }
+  .map-panel:not(.collapsed) .mp-pin:last-child { border-bottom: 0; }
+  .mp-pin .mr-pin { width: 28px; color: #b07d00; }
+  .pin-name { flex: 1; font-weight: 600; font-size: 14px; }
+  .stype { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 7px; margin-right: 6px; color: #fff; vertical-align: 1px; }
+  .stype.tram { background: var(--tram); }
+  .stype.bus { background: var(--bus); }
+  .plat-no { display: inline-block; font-size: 12px; font-weight: 800; background: #ece9e2; border-radius: 6px; padding: 0 6px; margin-left: 4px; color: var(--ink); }
+  .plat-tip { font-size: 11px; font-weight: 700; padding: 2px 6px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -426,7 +442,7 @@ function accFields() { const o = {}; for (const k of ACC_FIELDS) o[k] = state[k]
 function setAccFields(d) {
   d = d || {};
   state.visits = d.visits || {}; state.mod = d.mod || {}; state.reversed = d.reversed || {}; state.revMod = d.revMod || {};
-  state.archive = d.archive && d.archive.lines ? d.archive : { lines: [], stops: [] };
+  state.archive = cleanArchive(d.archive);
 }
 function save(fromSync) {
   try {
@@ -583,8 +599,24 @@ function viewLine(id) {
       <button class="rev-btn ${rev ? "on" : ""}" onclick="reverseLine('${esc(id)}')" aria-label="Odwróć kolejność">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><span>Odwróć</span></button></div>
       <div class="bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
-      <div class="meta"><span>Zaliczone ${p.done} z ${p.total}</span><span>${Math.round(p.pct * 100)}%</span></div></div>
+      <div class="meta"><span>Zaliczone ${p.done} z ${p.total}</span><span>${Math.round(p.pct * 100)}%</span></div>
+      ${readOnly() ? "" : `<button class="btn secondary block all-btn" onclick="markAll('${esc(id)}')">${p.done === p.total && p.total ? "Odznacz wszystkie" : "✓ Zaznacz wszystkie"}</button>`}</div>
     <div class="stops">${stops}</div></main>` + nav("lines");
+}
+function markAll(id) {
+  if (readOnly()) return;
+  const l = state.dataset.lines[id], v = visitsOf(id);
+  const all = l.stops.every((st) => v[st]);
+  if (!all) {
+    const t = nowIso();
+    for (const st of l.stops) if (!v[st]) setVisit(id, st, t);
+    save(); refreshLine(id);
+    showToast(`Zaliczono wszystkie przystanki linii ${l.number}.`);
+    return;
+  }
+  const o = modal(`<h2>Odznaczyć wszystkie?</h2><p class="muted">Wszystkie ${l.stops.length} przystanków linii ${esc(l.number)} zostanie odznaczonych, a ich daty zaliczenia znikną.</p>
+    <div class="actions"><button class="btn secondary" onclick="closeModal()">Anuluj</button><button class="btn warn-btn" id="unAll">Odznacz</button></div>`);
+  o.querySelector("#unAll").onclick = () => { for (const st of l.stops) setVisit(id, st, null); save(); closeModal(); refreshLine(id); };
 }
 function reverseLine(id) {
   toggleReversed(id);
@@ -593,36 +625,49 @@ function reverseLine(id) {
 
 // ================= Przystanki =================
 let stopIndexCache = null;
+// Przystanek = nazwa + rodzaj (tramwajowy albo autobusowy), klucz "tram|Rondo Mogilskie".
+const stopKey = (type, name) => type + "|" + name;
+const keyType = (k) => k.slice(0, k.indexOf("|"));
+const keyName = (k) => k.slice(k.indexOf("|") + 1);
+const TYPE_STOP = { tram: "tramwajowy", bus: "autobusowy" };
+const stopTitle = (k) => `${keyName(k)}`;
 function stopIndex() {
   const key = state.dataset ? state.dataset.fetchedAt : null;
   if (stopIndexCache && stopIndexCache.key === key) return stopIndexCache.map;
   const map = new Map();
   for (const l of lineList()) for (const st of l.stops) {
-    if (!map.has(st)) map.set(st, []);
-    if (!map.get(st).includes(l)) map.get(st).push(l);
+    const k = stopKey(l.type, st);
+    if (!map.has(k)) map.set(k, []);
+    if (!map.get(k).includes(l)) map.get(k).push(l);
   }
   stopIndexCache = { key, map };
   return map;
 }
+function resolveStopKey(k) {
+  const idx = stopIndex();
+  if (idx.has(k)) return k;
+  for (const t of ["tram", "bus"]) if (idx.has(stopKey(t, k))) return stopKey(t, k); // stare odnośniki bez rodzaju
+  return null;
+}
+function stopTypeTag(t) { return `<span class="stype ${t}">${t === "tram" ? "tramwaj" : "autobus"}</span>`; }
 function stopRows(q) {
   const idx = stopIndex();
-  let names = [...idx.keys()];
-  if (q) names = names.filter((n) => norm(n).includes(q));
-  names.sort((a, b) => a.localeCompare(b, "pl"));
-  if (!names.length) return `<div class="empty">Nic nie znaleziono.</div>`;
-  return names.map((n) => {
-    const ls = idx.get(n);
+  let keys = [...idx.keys()];
+  if (q) keys = keys.filter((k) => norm(keyName(k)).includes(q));
+  keys.sort((a, b) => keyName(a).localeCompare(keyName(b), "pl") || (keyType(a) === "tram" ? -1 : 1));
+  if (!keys.length) return `<div class="empty">Nic nie znaleziono.</div>`;
+  return keys.map((k) => {
+    const ls = idx.get(k), n = keyName(k);
     const done = ls.filter((l) => visitsOf(l.id)[n]).length;
-    const types = ["tram", "bus"].filter((t) => ls.some((l) => l.type === t));
-    return `<button class="stop-row" onclick="openStop(this.dataset.n)" data-n="${esc(n)}">
-      <span class="sr-main"><span class="sr-name">${esc(n)}</span><span class="sr-sub">${types.map((t) => `<i class="tdot ${t}"></i>`).join("")}${ls.length} ${plLines(ls.length)}</span></span>
+    return `<button class="stop-row" onclick="openStop(this.dataset.n)" data-n="${esc(k)}">
+      <span class="sr-main"><span class="sr-name">${esc(n)}</span><span class="sr-sub">${stopTypeTag(keyType(k))}${ls.length} ${plLines(ls.length)}</span></span>
       ${done ? `<span class="sr-done">✓ ${done}/${ls.length}</span>` : ""}</button>`;
   }).join("");
 }
 const plLines = (n) => (n === 1 ? "linia" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "linie" : "linii");
-function openStop(n) { location.hash = "#/przystanek/" + encodeURIComponent(n); }
+function openStop(k) { location.hash = "#/przystanek/" + encodeURIComponent(k); }
 function viewStops() {
-  if (!state.dataset) return header("Przystanki") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("stops");
+  if (!state.dataset) return header("Przystanki") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Konto.</p></div></main>` + nav("stops");
   const total = stopIndex().size;
   return header("Przystanki") + `<main>
     <input class="search" type="search" placeholder="Szukaj przystanku (${total})" value="${esc(ui.stopQuery)}" oninput="onStopSearch(this.value)" autocomplete="off">
@@ -634,9 +679,11 @@ function onStopSearch(v) {
   clearTimeout(stopTimer);
   stopTimer = setTimeout(() => { document.getElementById("stopList").innerHTML = stopRows(norm(v.trim())); }, 120);
 }
-function viewStop(name) {
-  const ls = state.dataset ? stopIndex().get(name) : null;
+function viewStop(rawKey) {
+  const k = state.dataset ? resolveStopKey(rawKey) : null;
+  const ls = k ? stopIndex().get(k) : null;
   if (!ls) return header("Przystanek", { back: true }) + `<main><div class="empty">Tego przystanku nie ma w aktualnych danych.</div></main>` + nav("stops");
+  const name = keyName(k);
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
   const card = (l) => {
     const at = visitsOf(l.id)[name];
@@ -644,14 +691,14 @@ function viewStop(name) {
                      : `<span class="sc-state"><span class="check-mini"></span></span>`;
     return lineCard(l, null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
   };
-  const body = ["tram", "bus"].map((t) => {
-    const items = ls.filter((l) => l.type === t);
-    return items.length ? `<div class="section-title">${TYPE_NAME[t]} · ${items.length}</div>${items.map(card).join("")}` : "";
-  }).join("");
+  const other = stopIndex().has(stopKey(keyType(k) === "tram" ? "bus" : "tram", name)) ? stopKey(keyType(k) === "tram" ? "bus" : "tram", name) : null;
   return header(esc(name), { back: true }) + `<main>
-    <div class="detail-head"><div class="meta" style="margin-top:0"><span>Zaliczony na <b>${done}</b> z ${ls.length} ${plLines(ls.length)}</span><span>${ls.length ? Math.round((done / ls.length) * 100) : 0}%</span></div>
+    <div class="detail-head"><div style="margin-bottom:8px">${stopTypeTag(keyType(k))} <span class="muted">przystanek ${TYPE_STOP[keyType(k)]}</span></div>
+      <div class="meta" style="margin-top:0"><span>Zaliczony na <b>${done}</b> z ${ls.length} ${plLines(ls.length)}</span><span>${ls.length ? Math.round((done / ls.length) * 100) : 0}%</span></div>
       <div class="bar"><i style="width:${ls.length ? ((done / ls.length) * 100).toFixed(1) : 0}%"></i></div></div>
-    ${body}<p class="muted" style="text-align:center">Kliknij linię, aby otworzyć ją na tym przystanku.</p></main>` + nav("stops");
+    ${ls.map(card).join("")}
+    ${other ? `<button class="btn secondary block" style="margin-top:6px" onclick="openStop(this.dataset.k)" data-k="${esc(other)}">Przystanek ${TYPE_STOP[keyType(other)]} o tej nazwie ›</button>` : ""}
+    <p class="muted" style="text-align:center">Kliknij linię, aby otworzyć ją na tym przystanku.</p></main>` + nav("stops");
 }
 
 function viewRidden() {
@@ -858,7 +905,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.5</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 3.7</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -934,11 +981,9 @@ function toggleStop(id, i) {
   if (readOnly()) { showToast("To konto możesz tylko oglądać."); return; }
   const l = state.dataset.lines[id];
   const stop = l.stops[i];
-  const prev = visitsOf(id)[stop];
-  if (prev) {
+  if (visitsOf(id)[stop]) {
     setVisit(id, stop, null);
     save(); refreshLine(id);
-    showToast(`Odznaczono: ${stop}`, "Cofnij", () => { setVisit(id, stop, prev); save(); refreshLine(id); });
   } else {
     setVisit(id, stop, nowIso());
     save(); refreshLine(id);
@@ -1004,7 +1049,7 @@ function applyUpdate(newLines) {
       const nw = fresh[old.id];
       const v = state.visits[old.id] || {};
       if (!nw) {
-        state.archive.lines.push({ ...old, visits: { ...v }, archivedAt: now, reason: "removed" });
+        if (Object.keys(v).length) state.archive.lines.push({ ...old, stops: old.stops.filter((st) => v[st]), visits: { ...v }, archivedAt: now, reason: "removed" });
         for (const st of Object.keys(v)) setVisit(old.id, st, null);
         sum.removed.push(old);
         continue;
@@ -1012,7 +1057,7 @@ function applyUpdate(newLines) {
       const common = old.stops.filter((s) => nw.stops.includes(s));
       if (common.length < old.stops.length / 2) {
         // trasa zmieniła się w większości: traktujemy jak nową linię
-        state.archive.lines.push({ ...old, visits: { ...v }, archivedAt: now, reason: "replaced" });
+        if (Object.keys(v).length) state.archive.lines.push({ ...old, stops: old.stops.filter((st) => v[st]), visits: { ...v }, archivedAt: now, reason: "replaced" });
         for (const st of Object.keys(v)) setVisit(old.id, st, null);
         sum.replaced.push(nw);
         continue;
@@ -1020,15 +1065,25 @@ function applyUpdate(newLines) {
       const gone = old.stops.filter((s) => !nw.stops.includes(s));
       const added = nw.stops.filter((s) => !old.stops.includes(s));
       for (const s of gone) {
-        state.archive.stops.push({ lineId: old.id, type: old.type, number: old.number, stop: s, visitedAt: v[s] || null, archivedAt: now });
-        if (v[s]) setVisit(old.id, s, null);
+        if (!v[s]) continue; // niezaliczone przystanki po prostu znikają
+        state.archive.stops.push({ lineId: old.id, type: old.type, number: old.number, stop: s, visitedAt: v[s], archivedAt: now });
+        setVisit(old.id, s, null);
       }
       if (gone.length || added.length) sum.changed.push({ line: nw, gone: gone.length, added: added.length });
     }
     for (const l of newLines) if (!state.dataset.lines[l.id]) sum.added.push(l);
   }
   state.dataset = { fetchedAt: now, lines: fresh };
+  state.archive = cleanArchive(state.archive);
   return sum;
+}
+// W archiwum zostają tylko zaliczone linie i przystanki.
+function cleanArchive(a) {
+  a = a && a.lines ? a : { lines: [], stops: [] };
+  return {
+    lines: a.lines.map((x) => ({ ...x, stops: (x.stops || []).filter((st) => x.visits && x.visits[st]) })).filter((x) => x.stops.length),
+    stops: (a.stops || []).filter((x) => x.visitedAt),
+  };
 }
 
 function showSummary(s) {
@@ -1086,7 +1141,7 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
 
 // ================= Mapa =================
 const KRAKOW = [50.0614, 19.9372];
-let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null;
+let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null, stopPlatLayer = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (leafletReady) return leafletReady;
@@ -1151,7 +1206,7 @@ function viewMap() {
     <div id="mapCard"></div></div>` + nav("map");
 }
 function initMap() {
-  mapObj = null; stopMarker = null;
+  mapObj = null; stopMarker = null; stopPlatLayer = null;
   loadLeaflet().then(() => {
     const el = document.getElementById("map");
     if (!el) return;
@@ -1177,9 +1232,9 @@ function mapSearch(v) {
   const byNum = all.filter((l) => norm(l.number).startsWith(q));
   const byStop = all.filter((l) => !byNum.includes(l) && l.stops.some((s) => norm(s).includes(q)));
   const res = [...byNum, ...byStop].slice(0, 6);
-  const stopNames = [...stopIndex().keys()].filter((n) => norm(n).includes(q))
-    .sort((a, b) => (norm(a).startsWith(q) ? 0 : 1) - (norm(b).startsWith(q) ? 0 : 1) || a.localeCompare(b, "pl")).slice(0, 5);
-  const stopsHtml = stopNames.map((n) => `<button class="mr" onclick="pickMapStop(this.dataset.n)" data-n="${esc(n)}"><span class="mr-pin">${ICON.stops}</span><span class="mr-t"><b>${esc(n)}</b><span class="mr-sub">przystanek · ${stopIndex().get(n).length} ${plLines(stopIndex().get(n).length)}</span></span></button>`).join("");
+  const stopKeys = [...stopIndex().keys()].filter((k) => norm(keyName(k)).includes(q))
+    .sort((a, b) => (norm(keyName(a)).startsWith(q) ? 0 : 1) - (norm(keyName(b)).startsWith(q) ? 0 : 1) || keyName(a).localeCompare(keyName(b), "pl") || (keyType(a) === "tram" ? -1 : 1)).slice(0, 6);
+  const stopsHtml = stopKeys.map((k) => `<button class="mr" onclick="pickMapStop(this.dataset.n)" data-n="${esc(k)}"><span class="mr-pin">${ICON.stops}</span><span class="mr-t"><b>${esc(keyName(k))}</b><span class="mr-sub">przystanek ${TYPE_STOP[keyType(k)]} · ${stopIndex().get(k).length} ${plLines(stopIndex().get(k).length)}</span></span></button>`).join("");
   const linesHtml = res.map((l) => `<button class="mr" onclick="pickMapLine('${esc(l.id)}')"><span class="badge mini ${cls(l)}">${esc(l.number)}</span><span class="mr-t">${esc(l.from)} – ${esc(l.to)}</span></button>`).join("");
   box.innerHTML = stopsHtml || linesHtml
     ? (stopsHtml ? `<div class="mr-h">Przystanki</div>${stopsHtml}` : "") + (linesHtml ? `<div class="mr-h">Linie</div>${linesHtml}` : "")
@@ -1194,13 +1249,40 @@ function pickMapLine(id) {
   drawLines(id);
 }
 // położenie przystanku: średnia z linii, które się na nim zatrzymują
-function stopPos(name) {
-  let la = 0, lo = 0, n = 0;
-  for (const l of stopIndex().get(name) || []) {
-    const c = l.coords && l.coords[l.stops.indexOf(name)];
-    if (c) { la += c[0]; lo += c[1]; n++; }
+// stanowiska linii: każde w swoim miejscu, z numerem (01, 02…) z danych ZTP
+function platformsOf(l) {
+  const out = [], seen = new Set();
+  for (const d of (l.dirs || [])) {
+    if (!d.pp || !d.s) continue;
+    d.s.forEach((si, k) => {
+      const p = d.pp[k];
+      if (!p || si < 0) return;
+      const key = si + "|" + p[0] + "," + p[1];
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ si, c: [p[0], p[1]], label: p[2] || "" });
+    });
   }
-  return n ? [la / n, lo / n] : null;
+  l.stops.forEach((st, si) => { if (!out.some((o) => o.si === si) && l.coords && l.coords[si]) out.push({ si, c: l.coords[si], label: "" }); });
+  return out;
+}
+// wszystkie stanowiska przystanku (nazwa + rodzaj) ze wszystkich linii
+function stopPlatforms(k) {
+  const name = keyName(k), map = new Map();
+  for (const l of stopIndex().get(k) || []) {
+    const si = l.stops.indexOf(name);
+    for (const pl of platformsOf(l)) if (pl.si === si) {
+      const key = pl.c[0] + "," + pl.c[1];
+      if (!map.has(key)) map.set(key, { c: pl.c, label: pl.label, lines: [] });
+      map.get(key).lines.push(l.number);
+    }
+  }
+  return [...map.values()];
+}
+function stopPos(k) {
+  const pls = stopPlatforms(k);
+  if (!pls.length) return null;
+  return [pls.reduce((a, p) => a + p.c[0], 0) / pls.length, pls.reduce((a, p) => a + p.c[1], 0) / pls.length];
 }
 function pickMapStop(name) {
   const q = document.getElementById("mapq");
@@ -1211,17 +1293,33 @@ function pickMapStop(name) {
   if (!pos || !mapObj) { showToast("Brak położenia tego przystanku."); return; }
   if (!mapSel().length) document.getElementById("mapMsg").innerHTML = "";
   if (stopMarker) stopMarker.remove();
+  if (stopPlatLayer) stopPlatLayer.remove();
+  // stanowiska wyszukanego przystanku jako małe kropki z numerami
+  stopPlatLayer = L.layerGroup(stopPlatforms(name).map((pl) => L.circleMarker(pl.c, { radius: 5, color: "#fff", weight: 2, fillColor: "#f2a900", fillOpacity: 1 })
+    .bindTooltip(`${pl.label ? pl.label + " · " : ""}linie ${pl.lines.join(", ")}`, { permanent: true, direction: "right", offset: [6, 0], className: "plat-tip" }))).addTo(mapObj);
   stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
   stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
   mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
   stopMarker.openPopup();
+  renderMapPanel();
 }
 function stopLinesPopup(name) {
-  const ls = (stopIndex().get(name) || []).slice().sort((a, b) => (a.type === b.type ? 0 : a.type === "tram" ? -1 : 1) || parseInt(a.number, 10) - parseInt(b.number, 10));
+  const k = name; name = keyName(k);
+  const ls = (stopIndex().get(k) || []).slice().sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
-  return `<div class="pop"><b>${esc(name)}</b><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
+  return `<div class="pop"><b>${esc(name)}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
     <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
-    <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div></div>`;
+    <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div>
+    <button class="mini-btn warn" style="margin-top:6px" onclick="clearStopPin()">Usuń przystanek z mapy</button></div>`;
+}
+function clearStopPin() {
+  if (stopMarker) { stopMarker.remove(); stopMarker = null; }
+  if (stopPlatLayer) { stopPlatLayer.remove(); stopPlatLayer = null; }
+  ui.mapStop = null;
+  if (mapObj) mapObj.closePopup();
+  renderMapPanel();
+  const msg = document.getElementById("mapMsg");
+  if (msg && !mapSel().length) msg.innerHTML = `<span>Wyszukaj linię, żeby zobaczyć jej trasę i zaliczone przystanki.</span>`;
 }
 function removeMapLine(id) {
   ui.mapLines = mapSel().filter((x) => x !== id);
@@ -1230,12 +1328,24 @@ function removeMapLine(id) {
 }
 function clearMapLines() { ui.mapLines = []; if (mapObj) mapObj.closePopup(); drawLines(null); }
 function toggleMapPanel() { ui.mapCollapsed = !ui.mapCollapsed; renderMapPanel(); }
-function stopPopup(id, i) {
-  const l = state.dataset.lines[id];
-  const st = l.stops[i];
-  const at = visitsOf(id)[st];
-  return `<div class="pop">${mapSel().length > 1 ? `<span class="badge mini ${cls(l)} pop-badge" style="background:${mapColor(id)}">${esc(l.number)}</span>` : ""}<b>${esc(st)}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
-    ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggle('${esc(id)}', ${i})">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
+function stopPopup(id, i, label = "", mk = "") {
+  const name = state.dataset.lines[id].stops[i], type = state.dataset.lines[id].type;
+  const title = `${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}`;
+  // wszystkie linie na mapie (tego samego rodzaju), które zatrzymują się na tym przystanku
+  const ids = [id, ...mapSel().filter((x) => x !== id && state.dataset.lines[x].type === type && state.dataset.lines[x].stops.includes(name))];
+  if (ids.length === 1) {
+    const at = visitsOf(id)[name];
+    return `<div class="pop">${mapSel().length > 1 ? `<span class="badge mini pop-badge" style="background:${mapColor(id)}">${esc(state.dataset.lines[id].number)}</span>` : ""}<b>${title}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
+      ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggleName('${esc(id)}', ${i}, '${esc(id)}', '${esc(mk)}')">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
+  }
+  return `<div class="pop"><b>${title}</b><div class="pop-s">${ids.length} ${plLines(ids.length)} na mapie</div>
+    <div class="pop-rows">${ids.map((x) => {
+      const at = visitsOf(x)[name];
+      return `<div class="pop-row"><span class="badge mini" style="background:${mapColor(x)}">${esc(state.dataset.lines[x].number)}</span>
+        <span class="pop-row-s ${at ? "on" : ""}">${at ? (fmtDay(at) || "zaliczony") : "niezaliczony"}</span>
+        ${readOnly() ? "" : `<button class="mini-btn ${at ? "" : "ok"}" onclick="mapToggleName('${esc(x)}', ${i}, '${esc(id)}', '${esc(mk)}')">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
+    }).join("")}</div>
+    ${readOnly() || ids.every((x) => visitsOf(x)[name]) ? "" : `<button class="btn" style="margin-top:8px" onclick="mapMarkAllAt(${i}, '${esc(id)}', '${esc(mk)}')">Zalicz na wszystkich</button>`}</div>`;
 }
 function decodePoly(str) {
   const pts = [];
@@ -1275,7 +1385,7 @@ function restyleMap() {
     if (x.kind === "base") x.obj.setStyle({ weight: sz.line });
     else if (x.kind === "green") x.obj.setStyle({ weight: x.multi ? sz.line - 1 : sz.line + 1 });
     else if (x.kind === "casing") x.obj.setStyle({ weight: sz.line + 2.5 });
-    else x.obj.setRadius(x.on ? sz.rOn : sz.r).setStyle({ weight: x.on ? sz.w * 0.8 : sz.w });
+    else if (x.kind === "stop") x.obj.setRadius(x.on ? sz.rOn : sz.r).setStyle({ weight: x.on ? sz.w * 0.8 : sz.w });
   }
 }
 // fit: id linii do pokazania w całości, "all" dla wszystkich, null bez przesuwania mapy
@@ -1294,27 +1404,53 @@ function drawLines(fit) {
     if (!exact) simplified = true;
     const isDone = (sg) => sg.a >= 0 && sg.b >= 0 && v[l.stops[sg.a]] && v[l.stops[sg.b]];
     if (fit === "all" || fit === id) fitPts.push(...segs.flatMap((sg) => sg.pts), ...l.coords.filter(Boolean));
-    return { id, l, v, color: mapColor(id), base: segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts), green: segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts) };
+    return { id, l, v, segs, color: mapColor(id), base: segs.filter((sg) => !isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts), green: segs.filter((sg) => isDone(sg) && sg.pts.length > 1).map((sg) => sg.pts) };
   });
   for (const x of prepared) if (x.base.length) mapShapes.push({ kind: "base", obj: L.polyline(x.base, { color: x.color, weight: sz.line, opacity: 0.8, lineJoin: "round" }).addTo(mapLayer) });
-  // przy kilku liniach zielone odcinki dostają cienką, subtelną obwódkę w kolorze swojej linii,
-  // a zieleń jest odrobinę jaśniejsza niż przy jednej linii
   const multi = prepared.length > 1;
   const GREEN = multi ? "#35a368" : "#1f8a4c";
-  if (multi) for (const x of prepared) if (x.green.length) mapShapes.push({ kind: "casing", obj: L.polyline(x.green, { color: x.color, weight: sz.line + 2.5, opacity: 0.45, lineJoin: "round" }).addTo(mapLayer) });
-  for (const x of prepared) if (x.green.length) mapShapes.push({ kind: "green", multi, obj: L.polyline(x.green, { color: GREEN, weight: multi ? sz.line - 1 : sz.line + 1, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer) });
+  if (!multi) {
+    for (const x of prepared) if (x.green.length) mapShapes.push({ kind: "green", obj: L.polyline(x.green, { color: GREEN, weight: sz.line + 1, opacity: 0.95, lineJoin: "round" }).addTo(mapLayer) });
+  } else {
+    // Odcinki między tymi samymi przystankami u kilku linii rysujemy jako jeden pas:
+    // środek zielony, jeśli choć jedna linia go zaliczyła (inaczej kolor pierwszej linii),
+    // a dookoła cienkie obwódki w kolorach wszystkich linii, które tamtędy jadą.
+    const groups = new Map();
+    for (const x of prepared) for (const sg of x.segs) {
+      if (sg.pts.length < 2 || sg.a < 0 || sg.b < 0) continue;
+      const A = x.l.stops[sg.a], Bn = x.l.stops[sg.b];
+      // ten sam rodzaj, ta sama para przystanków i ta sama ulica (środek odcinka w pobliżu)
+      const mid = sg.pts[Math.floor(sg.pts.length / 2)];
+      const key = x.l.type + "|" + (A < Bn ? A + "\u0001" + Bn : Bn + "\u0001" + A) + "|" + mid[0].toFixed(3) + "," + mid[1].toFixed(3);
+      let g = groups.get(key);
+      if (!g) groups.set(key, (g = { pts: sg.pts, lines: [], done: false }));
+      if (!g.lines.some((y) => y.id === x.id)) g.lines.push(x);
+      if (x.v[A] && x.v[Bn]) g.done = true;
+    }
+    const RING = 2.2;
+    for (const g of groups.values()) {
+      const shared = g.lines.length > 1;
+      if (!shared && !g.done) continue; // zwykły odcinek jednej linii: już narysowany w jej kolorze
+      const rings = g.done ? g.lines : g.lines.slice(1);
+      const core = g.done ? sz.line - 1 : sz.line;
+      for (let k = rings.length; k >= 1; k--) {
+        mapShapes.push({ kind: "band", obj: L.polyline(g.pts, { color: rings[k - 1].color, weight: core + 2 * RING * k, opacity: g.done && !shared ? 0.7 : 0.9, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+      }
+      mapShapes.push({ kind: "band", obj: L.polyline(g.pts, { color: g.done ? GREEN : g.lines[0].color, weight: core, opacity: 1, lineJoin: "round", interactive: false }).addTo(mapLayer) });
+    }
+  }
   for (const x of prepared) {
-    x.l.stops.forEach((st, i) => {
-      const c = x.l.coords[i];
-      if (!c) return;
+    platformsOf(x.l).forEach(({ si: i, c, label }, n) => {
+      const st = x.l.stops[i];
+      const mk = x.id + "|" + i + "|" + n;
       const on = !!x.v[st];
       const m = L.circleMarker(c, on
         ? { radius: sz.rOn, color: multi ? x.color : "#fff", weight: sz.w * 0.8, opacity: multi ? 0.55 : 1, fillColor: GREEN, fillOpacity: 1 }
         : { radius: sz.r, color: x.color, weight: sz.w, fillColor: "#fff", fillOpacity: 1 });
-      m.bindPopup(() => stopPopup(x.id, i), { closeButton: false, minWidth: 170 });
-      m.bindTooltip(sel.length > 1 ? `${x.l.number}: ${st}` : st, { direction: "top", offset: [0, -6] });
+      m.bindPopup(() => stopPopup(x.id, i, label, mk), { closeButton: false, minWidth: 180 });
+      m.bindTooltip(`${sel.length > 1 ? x.l.number + ": " : ""}${st}${label ? " " + label : ""}`, { direction: "top", offset: [0, -6] });
       m.addTo(mapLayer);
-      mapMarkers[x.id + "|" + i] = m;
+      mapMarkers[mk] = m;
       mapShapes.push({ kind: "stop", obj: m, on, multi });
     });
   }
@@ -1328,10 +1464,11 @@ function renderMapPanel() {
   const box = document.getElementById("mapCard");
   if (!box) return;
   const sel = mapSel();
-  if (!sel.length) { box.innerHTML = ""; return; }
+  const pin = stopMarker && ui.mapStop ? `<div class="mp-pin"><span class="mr-pin">${ICON.stops}</span><span class="pin-name">${esc(keyName(ui.mapStop))} <span class="muted" style="font-size:12px">(${keyType(ui.mapStop) === "tram" ? "tramwaj" : "autobus"})</span></span><button class="rev-mini" onclick="clearStopPin()" aria-label="Usuń przystanek z mapy">×</button></div>` : "";
+  if (!sel.length) { box.innerHTML = pin ? `<div class="map-panel">${pin}</div>` : ""; return; }
   const chip = (id) => { const l = state.dataset.lines[id]; return `<span class="badge mini ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>`; };
   if (ui.mapCollapsed) {
-    box.innerHTML = `<div class="map-panel collapsed" onclick="toggleMapPanel()"><span class="mp-chips">${sel.map(chip).join("")}</span><button class="rev-mini" aria-label="Rozwiń">▴</button></div>`;
+    box.innerHTML = (pin ? `<div class="map-panel pin-only">${pin}</div>` : "") + `<div class="map-panel collapsed" onclick="toggleMapPanel()"><span class="mp-chips">${sel.map(chip).join("")}</span><button class="rev-mini" aria-label="Rozwiń">▴</button></div>`;
     return;
   }
   const card = (id) => {
@@ -1346,17 +1483,27 @@ function renderMapPanel() {
   box.innerHTML = `<div class="map-panel">
     <div class="mp-head"><b>Linie na mapie: ${sel.length}</b>${ui.mapSimplified ? `<span class="muted" style="font-size:12px">część tras uproszczona</span>` : ""}
       <span class="mp-head-btns">${sel.length > 1 ? `<button class="mini-btn" onclick="clearMapLines()">Wyczyść</button>` : ""}<button class="rev-mini" onclick="toggleMapPanel()" aria-label="Zwiń">▾</button></span></div>
-    <div class="mp-list">${sel.map(card).join("")}</div></div>`;
+    ${pin}<div class="mp-list">${sel.map(card).join("")}</div></div>`;
 }
-function mapToggle(id, i) {
+// zalicza/odznacza przystanek na linii lineId; popup wraca na znaczniku, który kliknięto (srcId, i)
+function mapToggleName(lineId, i, srcId, mk) {
   if (readOnly()) { showToast("To konto możesz tylko oglądać."); return; }
-  const l = state.dataset.lines[id];
-  const st = l.stops[i];
-  setVisit(id, st, visitsOf(id)[st] ? null : nowIso());
+  const name = state.dataset.lines[srcId].stops[i];
+  setVisit(lineId, name, visitsOf(lineId)[name] ? null : nowIso());
   save();
   mapObj.closePopup();
   drawLines(null);
-  if (mapMarkers[id + "|" + i]) mapMarkers[id + "|" + i].openPopup();
+  if (mapMarkers[mk]) mapMarkers[mk].openPopup();
+}
+function mapMarkAllAt(i, srcId, mk) {
+  if (readOnly()) return;
+  const name = state.dataset.lines[srcId].stops[i], t = nowIso();
+  const type = state.dataset.lines[srcId].type;
+  for (const x of mapSel()) if (state.dataset.lines[x].type === type && state.dataset.lines[x].stops.includes(name) && !visitsOf(x)[name]) setVisit(x, name, t);
+  save();
+  mapObj.closePopup();
+  drawLines(null);
+  if (mapMarkers[mk]) mapMarkers[mk].openPopup();
 }
 
 // ================= Konta użytkowników =================
