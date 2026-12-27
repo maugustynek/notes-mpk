@@ -196,7 +196,9 @@ function addFeed(zipBuffer, type, patterns, coords) {
     let used = usedStops.get(num);
     if (!used) usedStops.set(num, (used = new Set()));
     for (const [, id] of arr) used.add(id);
-    const group = dir !== null ? "d" + dir : "t" + [names[0], names[names.length - 1]].sort().join("|");
+    // bez direction_id kierunek rozpoznajemy po pętlach; w linii okrężnej (start = koniec) także po drugim przystanku
+    const isLoop = names[0] === names[names.length - 1];
+    const group = dir !== null ? "d" + dir : isLoop ? "o" + names[0] + "|" + names[1] : "t" + [names[0], names[names.length - 1]].sort().join("|");
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
     const g = local.get(num);
@@ -260,7 +262,7 @@ function addFeed(zipBuffer, type, patterns, coords) {
   const tops = [];
   for (const groups of local.values()) for (const gg of groups.values()) {
     let top = null, topCnt = -1;
-    for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
+    for (const [k, c] of gg.pats) if (c > topCnt || (c === topCnt && k < top)) { top = k; topCnt = c; }
     const r = gg.reps.get(top);
     if (!r) continue;
     tops.push([top, r]);
@@ -298,9 +300,12 @@ function addFeed(zipBuffer, type, patterns, coords) {
     const g = patterns.get(num);
     for (const gg of groups.values()) {
       let top = null, topCnt = -1;
-      for (const [k, c] of gg.pats) if (c > topCnt) { top = k; topCnt = c; }
+      for (const [k, c] of gg.pats) if (c > topCnt || (c === topCnt && k < top)) { top = k; topCnt = c; }
       const names = top.split("\u0001");
-      const group = names[0] + "\u0002" + names[names.length - 1];
+      // linia okrężna: oba kierunki zaczynają się i kończą na tym samym przystanku,
+      // więc rozróżniamy je po drugim przystanku (inaczej jeden kierunek by przepadał)
+      const last = names[names.length - 1];
+      const group = names[0] === last ? names[0] + "\u0002" + names[1] + "\u0002loop" : names[0] + "\u0002" + last;
       if (!g.has(group)) g.set(group, { total: 0, pats: new Map(), geo: new Map() });
       const t = g.get(group);
       t.total += gg.total;
@@ -314,11 +319,12 @@ function finishLines(patterns, type, coords) {
 
   const lines = [];
   for (const [num, groups] of patterns) {
-    const ranked = [...groups.values()].sort((x, y) => y.total - x.total).slice(0, 2);
+    // dwa najczęstsze kierunki; przy remisie stała kolejność (wynik nie zależy od kolejności wierszy w pliku)
+    const ranked = [...groups.entries()].sort((x, y) => y[1].total - x[1].total || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).slice(0, 2).map((e) => e[1]);
     const bestKeys = ranked.map((g) => {
       let topKey = null, topCnt = -1;
       for (const [k, c] of g.pats) {
-        if (c > topCnt || (c === topCnt && k.length > topKey.length)) { topKey = k; topCnt = c; }
+        if (c > topCnt || (c === topCnt && (k.length > topKey.length || (k.length === topKey.length && k < topKey)))) { topKey = k; topCnt = c; }
       }
       return topKey;
     });
