@@ -339,6 +339,14 @@
   .ach-prog i { display: block; height: 100%; background: var(--navy-2); border-radius: 99px; }
   .guest-box { max-width: 420px; margin: 14px auto 0; text-align: center; }
   .guest-box p { font-size: 13px; color: var(--muted); margin: 8px 6px 0; }
+  .dir-note { font-size: 12.5px; color: var(--muted); background: #f6f4ef; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
+  .pop-sub { font-size: 12px; color: var(--muted); margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .plat-tip { cursor: pointer; }
+  .profile-links { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .profile-links .profile-ach { margin: 0; }
+  .plink { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-size: 14px; }
+  .follower { padding: 8px 14px; }
+  .follower-h { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -632,7 +640,7 @@ function lineCard(l, note, right) {
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></span>`;
   return `<div class="line-card" role="link" tabindex="0" onclick="location.hash='#/linia/${encodeURIComponent(l.id)}'">
     <span class="badge ${cls(l)} ${full ? "full" : ""}">${esc(l.number)}</span>
-    <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}
+    <span class="line-info">${terminals(...lineEnds(l, rev))}
       <span class="bar" style="display:block"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></span>${note ? `<span class="line-note">${note}</span>` : ""}</span>
     ${side}</div>`;
 }
@@ -646,14 +654,37 @@ function reverseFromCard(ev, id) {
   window.scrollTo(0, y);
 }
 
+// Kolejność przystanków do wyświetlenia.
+// Gdy kierunki mają różne przystanki (np. linia wraca na pętlę inną trasą), każdy kierunek pokazujemy osobno:
+// zwykły widok = pierwszy kierunek, „Odwróć” = drugi kierunek z jego własną trasą.
+// Linia okrężna w jednym kierunku pokazuje cały objazd aż do powrotu na pętlę.
+function lineView(l, rev) {
+  const dirs = (l.dirs || []).filter((d) => d.s && d.s.length > 1 && d.s.every((i) => i >= 0 && i < l.stops.length));
+  if (dirs.length === 2) {
+    const a = new Set(dirs[0].s), b = new Set(dirs[1].s);
+    const same = a.size === b.size && [...a].every((x) => b.has(x));
+    if (!same) return { order: dirs[rev ? 1 : 0].s.slice(), perDir: true };
+  }
+  if (dirs.length === 1 && dirs[0].s[0] === dirs[0].s[dirs[0].s.length - 1]) {
+    const o = dirs[0].s.slice();
+    return { order: rev ? o.reverse() : o, perDir: false, loop: true };
+  }
+  const order = l.stops.map((_, i) => i);
+  if (rev) order.reverse();
+  return { order, perDir: false };
+}
+function lineEnds(l, rev) {
+  const { order } = lineView(l, rev);
+  return [l.stops[order[0]], l.stops[order[order.length - 1]]];
+}
 function viewLine(id) {
   const l = state.dataset && state.dataset.lines[id];
   if (!l) return header("Linia", { back: true }) + `<main><div class="empty">Tej linii nie ma w aktualnych danych.</div></main>` + nav("lines");
   const v = visitsOf(id);
   const p = progress(l);
   const rev = !!(state.reversed && state.reversed[id]);
-  let order = l.stops.map((s, i) => [s, i]);
-  if (rev) order.reverse();
+  const view = lineView(l, rev);
+  const order = view.order.map((i) => [l.stops[i], i]);
   const stops = order.map(([s, i]) => {
     const on = !!v[s];
     return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
@@ -666,8 +697,9 @@ function viewLine(id) {
       ${l.coords ? `<button class="rev-btn" onclick="showOnMap('${esc(id)}')" aria-label="Pokaż na mapie">${ICON.map}<span>Mapa</span></button>` : ""}
       <button class="rev-btn ${rev ? "on" : ""}" onclick="reverseLine('${esc(id)}')" aria-label="Odwróć kolejność">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><span>Odwróć</span></button></div>
+      ${view.perDir ? `<div class="dir-note">${rev ? "Trasa powrotna" : "Trasa w pierwszym kierunku"} · ${order.length} przystanków. Przycisk „Odwróć” pokazuje ${rev ? "pierwszy kierunek" : "drugi kierunek, który jedzie inną trasą"}.</div>` : view.loop ? `<div class="dir-note">Linia okrężna: cała trasa aż do powrotu na pętlę.</div>` : ""}
       <div class="bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
-      <div class="meta"><span>Zaliczone ${p.done} z ${p.total}</span><span>${Math.round(p.pct * 100)}%</span></div>
+      <div class="meta"><span>Zaliczone ${p.done} z ${p.total} (cała linia)</span><span>${Math.round(p.pct * 100)}%</span></div>
       ${readOnly() ? "" : `<button class="btn secondary block all-btn" onclick="markAll('${esc(id)}')">${p.done === p.total && p.total ? "Odznacz wszystkie" : "✓ Zaznacz wszystkie"}</button>`}</div>
     <div class="stops">${stops}</div></main>` + nav("lines");
 }
@@ -728,7 +760,7 @@ function reqStops(l) {
   return set;
 }
 const isReq = (l, name) => reqStops(l).has(name);
-const REQ_TAG = `<span class="req-tag" title="Przystanek na żądanie">na żądanie</span>`;
+const REQ_TAG = `<span class="req-tag" title="Przystanek na żądanie">NŻ</span>`;
 function stopRows(q) {
   const idx = stopIndex();
   let keys = [...idx.keys()];
@@ -779,7 +811,7 @@ function viewStop(rawKey) {
     const at = visitsOf(l.id)[name];
     const right = at ? `<span class="sc-state on"><span class="check-mini"></span>${isDate(at) ? `<span>${fmtDay(at)}<br>${fmtTime(at)}</span>` : ""}</span>`
                      : `<span class="sc-state"><span class="check-mini"></span></span>`;
-    return lineCard(l, isReq(l, name) ? "na tej linii przystanek na żądanie" : null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
+    return lineCard(l, isReq(l, name) ? "na tej linii przystanek NŻ (na żądanie)" : null, right).replace('onclick="', `onclick="ui.focusStop=${esc(JSON.stringify(name))};`);
   };
   const other = stopIndex().has(stopKey(keyType(k) === "tram" ? "bus" : "tram", name)) ? stopKey(keyType(k) === "tram" ? "bus" : "tram", name) : null;
   return header(esc(name), { back: true }) + `<main>
@@ -964,7 +996,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.6</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.7</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -984,12 +1016,12 @@ function viewData() {
           <button class="profile-acc" onclick="openAccountPicker()">${readOnly() ? "👁 " : ""}Aktywne konto: <b>${esc(active ? active.name : "brak")}</b> ▾</button>
           <span class="profile-sync" id="syncStatus">${syncStatusText()}</span></div>
       </div>
-      <div class="profile-stats">
-        <button onclick="scrollToId('secFollowing')"><b>${watching}</b><span>obserwowani</span></button>
-        <button onclick="scrollToId('secOwn')"><b>${followers}</b><span>obserwujący</span></button>
-        <button onclick="scrollToId('secOwn')"><b>${own.length}/5</b><span>konta</span></button>
+      <div class="profile-links">
+        <button class="profile-ach" onclick="location.hash='#/konto/obserwowani'">👀 <span>Obserwowani</span><em>${watching} ›</em></button>
+        <button class="profile-ach" onclick="location.hash='#/konto/obserwujacy'">🫂 <span>Obserwujący</span><em>${followers} ›</em></button>
+        <button class="profile-ach" onclick="location.hash='#/konto/konta'">🗂️ <span>Moje konta</span><em>${own.length}/5 ›</em></button>
+        <button class="profile-ach" onclick="location.hash='#/osiagniecia'">🏆 <span>Osiągnięcia</span><em>${(() => { const a = achSummary(); return `${a.done} / ${a.total}`; })()} ›</em></button>
       </div>
-      <button class="profile-ach" onclick="location.hash='#/osiagniecia'">🏆 <span>Osiągnięcia</span><em>${(() => { const a = achSummary(); return `${a.done} / ${a.total}`; })()} ›</em></button>
       <div class="profile-actions">
         <button class="btn" onclick="addFriend()"><span class="bi">${ICON.addUser}</span>Dodaj znajomego</button>
         <button class="btn secondary" onclick="scrollToId('secInbox')"><span class="bi">${ICON.bell}</span>Powiadomienia${inbox ? `<span class="dot-badge">${inbox}</span>` : ""}</button>
@@ -998,17 +1030,6 @@ function viewData() {
 
     <div class="section-title" id="secInbox">Powiadomienia</div>
     <div class="card inbox">${inboxHtml()}</div>
-
-    <div class="section-title" id="secOwn">Twoje konta</div>
-    <div class="acc-list">${own.map((a) => accRow(a, "owner")).join("") || `<div class="inbox-empty">Nie masz jeszcze konta.</div>`}</div>
-    ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
-    ${own.length ? `<div class="sub-h" style="margin:14px 4px 6px">Obserwujący i edytorzy</div>${own.map(ownAccountBox).join("")}` : ""}
-
-    <div class="section-title" id="secFollowing">Obserwowane i edytowane</div>
-    ${editing.length + following.length ? `<div class="acc-list">${editing.map((a) => accRow(a, "editor")).join("")}${following.map((a) => accRow(a, "follower")).join("")}</div>
-      <div class="card" style="margin-top:8px">${[...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])].map(([a, r]) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)})</span></span><span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>`
-      : `<div class="card"><p>Nie obserwujesz jeszcze żadnych kont. Kliknij <b>Dodaj znajomego</b>, żeby kogoś znaleźć.</p></div>`}
-    ${m.requested.length ? `<div class="sub-h" style="margin:14px 4px 6px">Wysłane prośby</div><div class="card">${m.requested.map((a) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}) czeka na zgodę</span></span><span class="pbtns"><button class="mini-btn" onclick="accAction('cancelRequest', { id: '${esc(a.id)}' })">Anuluj</button></span></div>`).join("")}</div>` : ""}
 
     <div class="section-title">Linie i przystanki</div>
     <div class="card"><p>${d ? `Ostatnia aktualizacja: <b>${fmtDate(d.fetchedAt)}</b><br>Linii: ${lineList("tram").length} tramwajowych, ${lineList("bus").length} autobusowych.` : "Dane nie zostały jeszcze pobrane."}</p>
@@ -1023,7 +1044,49 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.6</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.7</p>
+  </main>` + nav("data");
+}
+// ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
+function viewMyAccounts() {
+  if (!meInfo) { refreshMe(); return header("Moje konta", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
+  const own = meInfo.accounts;
+  return header("Moje konta", { back: true }) + `<main>
+    <div class="card"><p>Każde konto to osobny notes z własnym postępem. Stuknij konto, żeby ustawić je jako aktywne.</p></div>
+    <div class="acc-list">${own.map((a) => accRow(a, "owner")).join("") || `<div class="inbox-empty">Nie masz jeszcze konta.</div>`}</div>
+    ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
+    ${own.length ? `<div class="section-title">Obserwujący i edytorzy kont</div>${own.map(ownAccountBox).join("")}` : ""}
+  </main>` + nav("data");
+}
+function viewFollowing() {
+  if (!meInfo) { refreshMe(); return header("Obserwowani", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
+  const editing = meInfo.editing, following = meInfo.following.filter((f) => f.role === "follower");
+  const rows = [...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])];
+  return header("Obserwowani", { back: true }) + `<main>
+    <button class="btn block" onclick="addFriend()" style="margin-bottom:10px"><span class="bi">${ICON.addUser}</span>Dodaj znajomego</button>
+    ${rows.length ? `<div class="card"><p>Stuknij nazwę, żeby oglądać to konto (jako edytor możesz też zaliczać przystanki).</p>
+      ${rows.map(([a, r]) => `<div class="person"><button class="pname plink" onclick="pickAccount('${esc(a.id)}')"><span class="avatar small ${r}">${r === "follower" ? "👁" : "✎"}</span><span><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}, ${ROLE_NAME[r]})</span></span></button>
+        <span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>`
+      : `<div class="card"><p>Nie obserwujesz jeszcze żadnych kont. Kliknij <b>Dodaj znajomego</b>, żeby kogoś znaleźć.</p></div>`}
+    ${meInfo.requested.length ? `<div class="section-title">Wysłane prośby</div><div class="card">${meInfo.requested.map((a) => `<div class="person"><span class="pname"><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}) czeka na zgodę</span></span><span class="pbtns"><button class="mini-btn" onclick="accAction('cancelRequest', { id: '${esc(a.id)}' })">Anuluj</button></span></div>`).join("")}</div>` : ""}
+  </main>` + nav("data");
+}
+function viewFollowers() {
+  if (!meInfo) { refreshMe(); return header("Obserwujący", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
+  // osoby obserwujące którekolwiek z Twoich kont, z listą kont i uprawnień
+  const people = new Map();
+  for (const a of meInfo.accounts) for (const p of a.followers) {
+    if (!people.has(p.uid)) people.set(p.uid, { p, accs: [] });
+    people.get(p.uid).accs.push({ a, editor: a.editors.some((e) => e.uid === p.uid), invited: a.invites.some((e) => e.uid === p.uid) });
+  }
+  const reqs = meInfo.accounts.reduce((n, a) => n + a.requests.length, 0);
+  const btn = (label, action, id, uid, c = "") => `<button class="mini-btn ${c}" onclick="accAction('${action}', { id: '${esc(id)}', uid: '${esc(uid)}' })">${label}</button>`;
+  return header("Obserwujący", { back: true }) + `<main>
+    ${reqs ? `<div class="section-title">Prośby o obserwowanie</div><div class="card inbox">${inboxHtml()}</div>` : ""}
+    ${people.size ? [...people.values()].map(({ p, accs }) => `<div class="card follower"><div class="follower-h"><span class="avatar small">${esc(p.name.slice(0, 1).toUpperCase())}</span><b>${esc(p.name)}</b></div>
+      ${accs.map(({ a, editor, invited }) => `<div class="person"><span class="pname">obserwuje <b>${esc(a.name)}</b>${editor ? ` <span class="tag">edytor</span>` : invited ? ` <span class="tag">zaproszony</span>` : ""}</span>
+        <span class="pbtns">${editor ? btn("Odbierz edycję", "removeEditor", a.id, p.uid) : invited ? btn("Anuluj zaproszenie", "uninvite", a.id, p.uid) : btn("Zaproś do edycji", "invite", a.id, p.uid)}${btn("Usuń", "removeFollower", a.id, p.uid, "warn")}</span></div>`).join("")}</div>`).join("")
+      : `<div class="card"><p>Nikt jeszcze nie obserwuje Twoich kont. Inni znajdą je w wyszukiwarce po nazwie konta albo po Twojej nazwie użytkownika.</p></div>`}
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1498,7 +1561,10 @@ const MAP_PALETTE = ["#c8102e", "#1d4478", "#e07b00", "#7b2cbf", "#0096c7", "#d6
 // każda linia dostaje kolor przy dodaniu i zachowuje go: najpierw własny kolor linii, a gdy zajęty, kolejny wolny
 const CUSTOM_COLORS_KEY = "notes-mpk-line-colors";
 let customColors = (() => { try { return JSON.parse(localStorage.getItem(CUSTOM_COLORS_KEY)) || {}; } catch (e) { return {}; } })();
-function mapColor(id) { return customColors[id] || (mapOpts.mode === "list" && (ui.mapColors || {})[id]) || lineColor(state.dataset.lines[id]); }
+function mapColor(id) {
+  if (mapOpts.mode !== "list") return lineColor(state.dataset.lines[id]); // pojedyncza linia: zawsze kolor domyślny
+  return customColors[id] || (ui.mapColors || {})[id] || lineColor(state.dataset.lines[id]);
+}
 const COLOR_SWATCHES = ["#c8102e", "#e4572e", "#e07b00", "#f2a900", "#b5179e", "#d63384", "#7b2cbf", "#5a4fcf", "#1d4478", "#0077b6", "#0096c7", "#00a6a6", "#8a5a2b", "#6c757d", "#15171c", "#ff6f91"];
 function pickLineColor(id) {
   const l = state.dataset.lines[id], cur = mapColor(id);
@@ -1691,19 +1757,20 @@ function pickMapStop(name) {
   if (stopMarker) stopMarker.remove();
   if (stopPlatLayer) stopPlatLayer.remove();
   // stanowiska wyszukanego przystanku jako małe kropki z numerami
-  stopPlatLayer = L.layerGroup(stopPlatforms(name).map((pl) => L.circleMarker(pl.c, { radius: 5, color: "#fff", weight: 2, fillColor: "#f2a900", fillOpacity: 1 })
-    .bindTooltip(`${pl.label ? pl.label + " · " : ""}linie ${pl.lines.join(", ")}`, { permanent: true, direction: "right", offset: [6, 0], className: "plat-tip" }))).addTo(mapObj);
+  stopPlatLayer = L.layerGroup(stopPlatforms(name).map((pl) => L.circleMarker(pl.c, { radius: 6, color: "#fff", weight: 2, fillColor: "#f2a900", fillOpacity: 1 })
+    .bindTooltip(`${pl.label ? pl.label + " · " : ""}linie ${pl.lines.join(", ")}`, { permanent: true, interactive: true, direction: "right", offset: [6, 0], className: "plat-tip" })
+    .bindPopup(() => stopLinesPopup(name, pl.label), { closeButton: false, minWidth: 210, maxWidth: 260 }))).addTo(mapObj);
   stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
   stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
   mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
   stopMarker.openPopup();
   renderMapPanel();
 }
-function stopLinesPopup(name) {
+function stopLinesPopup(name, label = "") {
   const k = name; name = keyName(k);
   const ls = (stopIndex().get(k) || []).slice().sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
-  return `<div class="pop"><b>${esc(name)}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
+  return `<div class="pop"><b>${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
     <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
     <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div>
     <button class="mini-btn warn" style="margin-top:6px" onclick="clearStopPin()">Usuń przystanek z mapy</button></div>`;
@@ -1734,6 +1801,12 @@ function moveMapLine(id, dir) {
 }
 function clearMapLines() { ui.mapLines = []; if (mapObj) mapObj.closePopup(); drawLines(null); }
 function toggleMapPanel() { ui.mapCollapsed = !ui.mapCollapsed; renderMapPanel(); }
+// lista wszystkich linii (tego samego rodzaju) zatrzymujących się na przystanku, jak po wyszukaniu przystanku
+function allLinesAt(name, type) {
+  const ls = (stopIndex().get(stopKey(type, name)) || []).slice().sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
+  return `<div class="pop-sub">Wszystkie linie na tym przystanku (${ls.length}):</div>
+    <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>`;
+}
 function stopPopup(id, i, label = "", mk = "") {
   const name = state.dataset.lines[id].stops[i], type = state.dataset.lines[id].type;
   const title = `${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}${isReq(state.dataset.lines[id], name) ? `<br>${REQ_TAG}` : ""}`;
@@ -1742,7 +1815,8 @@ function stopPopup(id, i, label = "", mk = "") {
   if (ids.length === 1) {
     const at = visitsOf(id)[name];
     return `<div class="pop">${mapSel().length > 1 ? `<span class="badge mini pop-badge" style="background:${mapColor(id)}">${esc(state.dataset.lines[id].number)}</span>` : ""}<b>${title}</b><div class="pop-s ${at ? "on" : ""}">${at ? `Zaliczony ${fmtDate(at)}`.trim() : "Niezaliczony"}</div>
-      ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggleName('${esc(id)}', ${i}, '${esc(id)}', '${esc(mk)}')">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
+      ${readOnly() ? "" : `<button class="btn ${at ? "secondary" : ""}" onclick="mapToggleName('${esc(id)}', ${i}, '${esc(id)}', '${esc(mk)}')">${at ? "Odznacz" : "Zalicz"}</button>`}
+      ${allLinesAt(name, type)}</div>`;
   }
   return `<div class="pop"><b>${title}</b><div class="pop-s">${ids.length} ${plLines(ids.length)} na mapie</div>
     <div class="pop-rows">${ids.map((x) => {
@@ -1751,7 +1825,8 @@ function stopPopup(id, i, label = "", mk = "") {
         <span class="pop-row-s ${at ? "on" : ""}">${at ? (fmtDay(at) || "zaliczony") : "niezaliczony"}</span>
         ${readOnly() ? "" : `<button class="mini-btn ${at ? "" : "ok"}" onclick="mapToggleName('${esc(x)}', ${i}, '${esc(id)}', '${esc(mk)}')">${at ? "Odznacz" : "Zalicz"}</button>`}</div>`;
     }).join("")}</div>
-    ${readOnly() || ids.every((x) => visitsOf(x)[name]) ? "" : `<button class="btn" style="margin-top:8px" onclick="mapMarkAllAt(${i}, '${esc(id)}', '${esc(mk)}')">Zalicz na wszystkich</button>`}</div>`;
+    ${readOnly() || ids.every((x) => visitsOf(x)[name]) ? "" : `<button class="btn" style="margin-top:8px" onclick="mapMarkAllAt(${i}, '${esc(id)}', '${esc(mk)}')">Zalicz na wszystkich</button>`}
+    ${allLinesAt(name, type)}</div>`;
 }
 function decodePoly(str) {
   const pts = [];
@@ -1868,7 +1943,7 @@ function drawLines(fit) {
         ? { radius: sz.rOn, color: "#fff", weight: sz.w * 0.8, fillColor: GREEN, fillOpacity: 1 }
         : { radius: sz.r, color: x.color, weight: sz.w, fillColor: "#fff", fillOpacity: 1 });
       m.bindPopup(() => stopPopup(x.id, i, label, mk), { closeButton: false, minWidth: 180 });
-      m.bindTooltip(`${sel.length > 1 ? x.l.number + ": " : ""}${st}${label ? " " + label : ""}${isReq(x.l, st) ? " (na żądanie)" : ""}`, { direction: "top", offset: [0, -6] });
+      m.bindTooltip(`${sel.length > 1 ? x.l.number + ": " : ""}${st}${label ? " " + label : ""}${isReq(x.l, st) ? " (NŻ)" : ""}`, { direction: "top", offset: [0, -6] });
       m.addTo(mapLayer);
       mapMarkers[mk] = m;
       mapShapes.push({ kind: "stop", obj: m, on, multi });
@@ -1895,8 +1970,8 @@ function renderMapPanel() {
     const l = state.dataset.lines[id], p = progress(l), rev = isRev(id);
     return `<div class="mp-card"><span class="mp-bar" style="background:${mapColor(id)}"></span>
       <span class="badge ${cls(l)}" style="background:${mapColor(id)}">${esc(l.number)}</span>
-      <button class="brush-btn" onclick="pickLineColor('${esc(id)}')" aria-label="Zmień kolor linii" title="Zmień kolor">${ICON.brush}</button>
-      <span class="line-info">${rev ? terminals(l.to, l.from) : terminals(l.from, l.to)}<span class="line-note">Zaliczone ${p.done} z ${p.total}</span></span>
+      ${mapOpts.mode === "list" ? `<button class="brush-btn" onclick="pickLineColor('${esc(id)}')" aria-label="Zmień kolor linii" title="Zmień kolor">${ICON.brush}</button>` : ""}
+      <span class="line-info">${terminals(...lineEnds(l, rev))}<span class="line-note">Zaliczone ${p.done} z ${p.total}</span></span>
       <span class="map-card-btns">${sel.length > 1 ? `<span class="move-btns"><button class="move-btn" onclick="moveMapLine('${esc(id)}', -1)" ${sel.indexOf(id) === 0 ? "disabled" : ""} aria-label="Przesuń w górę">▲</button><button class="move-btn" onclick="moveMapLine('${esc(id)}', 1)" ${sel.indexOf(id) === sel.length - 1 ? "disabled" : ""} aria-label="Przesuń w dół">▼</button></span>` : ""}<button class="rev-mini" onclick="location.hash='#/linia/${encodeURIComponent(id)}'" aria-label="Lista przystanków">☰</button>
       <button class="rev-mini" onclick="removeMapLine('${esc(id)}')" aria-label="Usuń z mapy">×</button></span></div>`;
   };
@@ -2380,6 +2455,9 @@ function render() {
   else if (h === "#/dane") html = viewData();
   else if (h === "#/konta") html = viewData();
   else if (h === "#/osiagniecia") html = viewAchievements();
+  else if (h === "#/konto/konta") html = viewMyAccounts();
+  else if (h === "#/konto/obserwowani") html = viewFollowing();
+  else if (h === "#/konto/obserwujacy") html = viewFollowers();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
   if (!state.dataset) setTimeout(autoFetchLines, 0);
@@ -2398,7 +2476,7 @@ window.addEventListener("hashchange", () => {
   lastHash = location.hash;
   const focusing = !!ui.focusStop;
   render();
-  if (location.hash === "#/konta" || location.hash === "#/dane") refreshMe();
+  if (location.hash === "#/konta" || location.hash === "#/dane" || location.hash.startsWith("#/konto/")) refreshMe();
   if (!focusing) window.scrollTo(0, isList(location.hash) ? (ui.listYs || {})[location.hash || "#/"] || 0 : 0);
 });
 if (location.hash.startsWith("#/sync/")) history.replaceState(null, "", location.pathname + "#/");
