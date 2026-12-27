@@ -255,7 +255,7 @@
   .profile-stats button { background: rgba(255,255,255,.1); border: 0; border-radius: 12px; color: #fff; padding: 10px 4px; cursor: pointer; }
   .profile-stats b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
   .profile-stats span { font-size: 12px; opacity: .8; }
-  .profile-ach { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.3); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .profile-ach { width: 100%; color: #fff; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.3); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
   .profile-ach em { margin-left: auto; font-style: normal; font-size: 12px; opacity: .7; }
   .profile-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .profile-actions .btn { padding: 12px 8px; font-size: 14px; }
@@ -322,6 +322,21 @@
   .reg-small .region-label.gm { display: none; }
   .install-small { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 14px 0 0; background: none; border: 1px dashed #c9c3b6; border-radius: 12px; padding: 9px 12px; color: var(--navy); font-size: 14px; font-weight: 600; cursor: pointer; }
   .install-small img { width: 22px; height: 22px; border-radius: 5px; }
+  .ach-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 560px) { .ach-grid { grid-template-columns: 1fr 1fr; } }
+  .ach { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; opacity: .8; }
+  .ach.ok { opacity: 1; border-color: #9fd3b2; background: linear-gradient(135deg, #f3fbf6, #fff); }
+  .ach.ok.gold { border-color: #f0d27a; background: linear-gradient(135deg, #fff8e1, #fff); }
+  .ach-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; background: #f1efe9; display: grid; place-items: center; font-size: 24px; filter: grayscale(1); }
+  .ach.ok .ach-ico { filter: none; background: #e3f4ea; }
+  .ach.ok.gold .ach-ico { background: #ffefc2; }
+  .ach-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ach-body b { font-size: 15px; }
+  .ach-desc { font-size: 12.5px; color: var(--muted); }
+  .ach-date { font-size: 12px; color: var(--done); font-weight: 700; }
+  .ach.gold .ach-date { color: #a67c00; }
+  .ach-prog { height: 6px; background: #ece9e2; border-radius: 99px; overflow: hidden; margin-top: 3px; }
+  .ach-prog i { display: block; height: 100%; background: var(--navy-2); border-radius: 99px; }
   .line-note { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; margin-bottom: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 9px 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -491,6 +506,7 @@ function setAccFields(d) {
   state.archive = cleanArchive(d.archive);
 }
 function save(fromSync) {
+  if (typeof scheduleAchCheck === "function" && typeof active !== "undefined") { if (fromSync) setTimeout(() => checkAchievements(true), 0); else scheduleAchCheck(); }
   try {
     if (typeof active !== "undefined" && active) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, dataset: state.dataset, migrated: true }));
@@ -942,7 +958,7 @@ function viewData() {
         <button onclick="scrollToId('secOwn')"><b>${followers}</b><span>obserwujący</span></button>
         <button onclick="scrollToId('secOwn')"><b>${own.length}/5</b><span>konta</span></button>
       </div>
-      <div class="profile-ach">🏆 <span>Osiągnięcia</span><em>wkrótce</em></div>
+      <button class="profile-ach" onclick="location.hash='#/osiagniecia'">🏆 <span>Osiągnięcia</span><em>${(() => { const a = achSummary(); return `${a.done} / ${a.total}`; })()} ›</em></button>
       <div class="profile-actions">
         <button class="btn" onclick="addFriend()"><span class="bi">${ICON.addUser}</span>Dodaj znajomego</button>
         <button class="btn secondary" onclick="scrollToId('secInbox')"><span class="bi">${ICON.bell}</span>Powiadomienia${inbox ? `<span class="dot-badge">${inbox}</span>` : ""}</button>
@@ -976,7 +992,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.3</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 4.4</p>
   </main>` + nav("data");
 }
 function scrollToId(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }); }
@@ -1209,6 +1225,101 @@ document.getElementById("importFile").addEventListener("change", async (ev) => {
     save(); closeModal(); render(); showToast(`Dodano ${added} zaliczonych przystanków.`);
   };
 });
+
+// ================= Osiągnięcia =================
+// Liczone z zapisów aktywnego konta. Data zdobycia zapamiętywana na urządzeniu.
+const DISTRICT_ACH = {
+  d01: ["Spacer po Plantach", "Król Rynku"],
+  d02: ["Grzegórzecki włóczęga", "Pan na Grzegórzkach"],
+  d03: ["Czerwony szlak", "Czerwony baron"],
+  d04: ["Biały szlak", "Biały rycerz"],
+  d05: ["Krowodrzański bywalec", "Książę Krowodrzy"],
+  d06: ["Bronowickie wesele", "Gospodarz z Bronowic"],
+  d07: ["Pod Kopcem Kościuszki", "Lajkonik Zwierzyńca"],
+  d08: ["Za Wisłą", "Dębnicki dąb"],
+  d09: ["Pielgrzym z Łagiewnik", "Strażnik Borku"],
+  d10: ["Kuracjusz ze Swoszowic", "Siarkowy baron"],
+  d11: ["Duch Kurdwanowa", "Duchacki mistrz"],
+  d12: ["Bieżanowski biegacz", "Prokocimski hegemon"],
+  d13: ["Po drugiej stronie Kładki", "Krak z Podgórza"],
+  d14: ["Lotnik z Czyżyn", "As przestworzy"],
+  d15: ["Mistrzejowicki czeladnik", "Mistrz Mistrzejowic"],
+  d16: ["Bieńczycki tropiciel", "Kapitan Arki Pana"],
+  d17: ["Na wzgórzach", "Szczyt Krzeszławic"],
+  d18: ["Aleja Róż", "Przodownik pracy"],
+};
+const VISIT_STEPS = [[25, "Rozgrzewka", "🚶"], [50, "Bywalec przystanków", "🚏"], [100, "Setka na liczniku", "💯"], [200, "Łowca słupków", "🎯"], [500, "Krakowski nomada", "🧭"], [1000, "Tysiąc przystanków", "🗺️"]];
+const FULL_STEPS = [[25, "Perfekcjonista", "✨"], [50, "Dokładny jak rozkład", "🕰️"], [100, "Złota setka", "🥇"], [200, "Pedant tras", "📐"], [500, "Mistrz kasownika", "🎫"], [1000, "Legenda MPK", "👑"]];
+const LINE_STEPS = [[25, "Na dobrej trasie", "🛤️"], [50, "Rozkład w małym palcu", "📅"], [75, "Weteran zajezdni", "🏭"], [100, "Sto linii, sto przygód", "🎉"], [150, "Król pętli", "🔁"], [200, "Władca sieci", "🕸️"]];
+function computeAchievements() {
+  if (!state.dataset) return [];
+  const list = [];
+  const add = (id, cat, icon, name, desc, cur, goal) => list.push({ id, cat, icon, name, desc, cur: Math.min(cur, goal), goal, done: goal > 0 && cur >= goal });
+  // przystanki: odwiedzone (na co najmniej jednej linii) i zaliczone w całości (na wszystkich liniach)
+  const idx = stopIndex();
+  let visited = 0, full = 0;
+  for (const [k, ls] of idx) { const n = keyName(k), d = ls.filter((l) => visitsOf(l.id)[n]).length; if (d) visited++; if (d === ls.length) full++; }
+  const totalStops = idx.size;
+  for (const [g, name, icon] of VISIT_STEPS) if (g < totalStops) add("v" + g, "stops", icon, name, `Odwiedź ${g} przystanków`, visited, g);
+  add("vall", "stops", "🌍", "Wszędzie byłem", "Odwiedź wszystkie przystanki", visited, totalStops);
+  for (const [g, name, icon] of FULL_STEPS) if (g < totalStops) add("f" + g, "full", icon, name, `Zalicz w całości ${g} przystanków`, full, g);
+  add("fall", "full", "🏆", "Absolut komunikacji", "Zalicz w całości wszystkie przystanki", full, totalStops);
+  // linie zaliczone w całości
+  const lines = lineList(), doneL = lines.filter((l) => { const p = progress(l); return p.total && p.done === p.total; });
+  for (const [g, name, icon] of LINE_STEPS) if (g < lines.length) add("l" + g, "lines", icon, name, `Zalicz w całości ${g} linii`, doneL.length, g);
+  add("lall", "lines", "🚀", "Cały Kraków przejechany", "Zalicz w całości wszystkie linie", doneL.length, lines.length);
+  const trams = lines.filter((l) => l.type === "tram"), buses = lines.filter((l) => l.type === "bus");
+  add("ltram", "lines", "🚋", "Dzwonek tramwaju", "Zalicz w całości wszystkie linie tramwajowe", doneL.filter((l) => l.type === "tram").length, trams.length);
+  add("lbus", "lines", "🚌", "Autobusowy maratończyk", "Zalicz w całości wszystkie linie autobusowe", doneL.filter((l) => l.type === "bus").length, buses.length);
+  // dzielnice: cały pasek zielony i cały złoty
+  const st = regions ? regionStats() : null;
+  if (st) for (const r of st.filter((x) => x.f.properties.kind === "dzielnica").sort((a, b) => a.f.properties.id.localeCompare(b.f.properties.id))) {
+    const pid = r.f.properties.id, names = DISTRICT_ACH[pid] || ["Zwiedzone", "Złota dzielnica"], lab = r.f.properties.label;
+    add(pid + "g", "dist", "🟢", names[0], `Odwiedź wszystkie przystanki: ${lab}`, r.visited, r.total);
+    add(pid + "z", "dist", "🟡", names[1], `Zalicz w całości wszystkie przystanki: ${lab}`, r.full, r.total);
+  }
+  return list;
+}
+// zapamiętane zdobycze (per konto) i powiadomienie o nowych
+const achKey = () => "notes-mpk-ach-" + (active ? active.id : "none");
+function checkAchievements(silent) {
+  if (!active || !state.dataset) return;
+  const got = lsGet(achKey(), null);
+  const list = computeAchievements();
+  const now = {}, fresh = [];
+  for (const a of list) if (a.done) { now[a.id] = (got && got[a.id]) || nowIso(); if (got && !got[a.id]) fresh.push(a); }
+  // zostawiamy też dawne zdobycze (np. po zmianie siatki), żeby ich nie odbierać
+  if (got) for (const id in got) if (!now[id]) now[id] = got[id];
+  lsSet(achKey(), now);
+  if (!silent && got && fresh.length && !readOnly()) {
+    const a = fresh[0];
+    showToast(`🏆 Nowe osiągnięcie: ${a.icon} ${a.name}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, "Zobacz", () => { location.hash = "#/osiagniecia"; });
+  }
+}
+let achTimer = null;
+function scheduleAchCheck() { clearTimeout(achTimer); achTimer = setTimeout(() => checkAchievements(false), 400); }
+function achSummary() {
+  const list = computeAchievements(), got = lsGet(achKey(), {}) || {};
+  const done = list.filter((a) => a.done || got[a.id]).length;
+  return { done, total: list.length };
+}
+function viewAchievements() {
+  if (!regions) loadRegions().then(() => { checkAchievements(true); if (location.hash === "#/osiagniecia") refreshAfterSync(true); }).catch(() => {});
+  const list = computeAchievements(), got = lsGet(achKey(), {}) || {};
+  const done = list.filter((a) => a.done || got[a.id]).length;
+  const cats = [["dist", "Dzielnice Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["lines", "Linie"]];
+  const card = (a) => {
+    const ok = a.done || got[a.id], pct = a.goal ? Math.round((a.cur / a.goal) * 100) : 0;
+    return `<div class="ach ${ok ? "ok" : ""} ${a.cat === "dist" && a.id.endsWith("z") ? "gold" : ""}">
+      <span class="ach-ico">${ok ? a.icon : "🔒"}</span>
+      <span class="ach-body"><b>${esc(a.name)}</b><span class="ach-desc">${esc(a.desc)}</span>
+        ${ok ? `<span class="ach-date">${got[a.id] ? "Zdobyte " + fmtDay(got[a.id]) : "Zdobyte"}</span>` : `<span class="ach-prog"><i style="width:${pct}%"></i></span><span class="ach-desc">${a.cur} / ${a.goal}</span>`}</span></div>`;
+  };
+  return header("Osiągnięcia", { back: true }) + `<main>
+    <div class="hero" style="margin-bottom:6px"><div style="font-size:44px">🏆</div><div><div class="big">${done} / ${list.length}</div><div class="sub">zdobytych osiągnięć${active ? ` · konto ${esc(active.name)}` : ""}</div></div></div>
+    ${cats.map(([c, t]) => { const xs = list.filter((a) => a.cat === c).map((a, i) => [a, i]).sort((x, y) => ((y[0].done || got[y[0].id]) ? 1 : 0) - ((x[0].done || got[x[0].id]) ? 1 : 0) || x[1] - y[1]).map((x) => x[0]); if (!xs.length) return c === "dist" && !regions ? `<div class="section-title">${t}</div><div class="card"><p>Wczytuję dzielnice…</p></div>` : ""; return `<div class="section-title">${t} · ${xs.filter((a) => a.done || got[a.id]).length}/${xs.length}</div><div class="ach-grid">${xs.map(card).join("")}</div>`; }).join("")}
+  </main>` + nav("data");
+}
 
 // ================= Dzielnice i gminy =================
 // Granice: 18 dzielnic Krakowa i okoliczne gminy (plik regions.json w aplikacji).
@@ -1811,6 +1922,7 @@ async function activate(acc) {
   if (canEdit()) reconcileArchive();
   save(true);
   render();
+  loadRegions().then(() => checkAchievements(true)).catch(() => {});
   await runSync();
 }
 // Zapisy na przystankach, których nie ma już w aktualnych liniach, trafiają do archiwum.
@@ -2178,6 +2290,7 @@ function render() {
   else if (h === "#/mapa") html = viewMap();
   else if (h === "#/dane") html = viewData();
   else if (h === "#/konta") html = viewData();
+  else if (h === "#/osiagniecia") html = viewAchievements();
   else html = viewLines();
   $app.innerHTML = navHtml(activeNav) + html;
   document.body.classList.toggle("on-map", h === "#/mapa");
@@ -2201,7 +2314,7 @@ window.addEventListener("hashchange", () => {
 if (location.hash.startsWith("#/sync/")) history.replaceState(null, "", location.pathname + "#/");
 if (loggedIn() && active) { setAccFields(lsGet(ACC_PREFIX + active.id, null)); if (canEdit() && reconcileArchive()) save(true); }
 render();
-if (loggedIn()) { refreshMe(); scheduleSync(500); }
+if (loggedIn()) { refreshMe(); scheduleSync(500); loadRegions().then(() => checkAchievements(true)).catch(() => {}); }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
