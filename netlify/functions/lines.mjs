@@ -1,6 +1,5 @@
 // Netlify: /api/lines (wersja samodzielna: cały kod w jednym pliku)
 // Pobiera dane GTFS ZTP Kraków: tramwaje, autobusy MPK i Mobilis, ze stanowiskami, przystankami na żądanie i przebiegiem tras.
-// Przetwarzanie danych GTFS bez zewnętrznych bibliotek.
 import { inflateRawSync } from "node:zlib";
 
 // ---------- ZIP ----------
@@ -198,7 +197,9 @@ function addFeed(zipBuffer, type, patterns, coords) {
     for (const [, id] of arr) used.add(id);
     // bez direction_id kierunek rozpoznajemy po pętlach; w linii okrężnej (start = koniec) także po drugim przystanku
     const isLoop = names[0] === names[names.length - 1];
-    const group = dir !== null ? "d" + dir : isLoop ? "o" + names[0] + "|" + names[1] : "t" + [names[0], names[names.length - 1]].sort().join("|");
+    // bez direction_id: kierunek = (pętla początkowa → pętla końcowa) w tej kolejności,
+    // żeby kurs „tam” i „z powrotem” nie trafiały do jednej grupy (np. 108 wraca na Bronowice Małe inną trasą)
+    const group = dir !== null ? "d" + dir : isLoop ? "o" + names[0] + "|" + names[1] : "t" + names[0] + "|" + names[names.length - 1];
     const key = names.join("\u0001");
     if (!local.has(num)) local.set(num, new Map());
     const g = local.get(num);
@@ -320,7 +321,22 @@ function finishLines(patterns, type, coords) {
   const lines = [];
   for (const [num, groups] of patterns) {
     // dwa najczęstsze kierunki; przy remisie stała kolejność (wynik nie zależy od kolejności wierszy w pliku)
-    const ranked = [...groups.entries()].sort((x, y) => y[1].total - x[1].total || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).slice(0, 2).map((e) => e[1]);
+    // ważniejszy jest kierunek, który ma też kursy powrotne (główna trasa „tam i z powrotem”),
+    // niż np. częste zjazdy do zajezdni jadące tylko w jedną stronę
+    const totalOf = new Map([...groups.entries()].map(([k, g]) => [k, g.total]));
+    const score = (k) => { const [a0, a1, lp] = k.split("\u0002"); return totalOf.get(k) + (lp ? 0 : totalOf.get(a1 + "\u0002" + a0) || 0); };
+    const sorted = [...groups.entries()].sort((x, y) => score(y[0]) - score(x[0]) || y[1].total - x[1].total || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+    // drugi kierunek: najlepiej powrót (zaczyna się na końcu pierwszego albo kończy na jego początku),
+    // a nie skrócony wariant tego samego kierunku (np. zjazd do zajezdni)
+    const [mainKey] = sorted.length ? sorted[0] : [];
+    const ends = (k) => k.split("\u0002");
+    let ranked = sorted.slice(0, 1);
+    if (sorted.length > 1) {
+      const [m0, m1] = ends(mainKey);
+      const back = sorted.slice(1).find(([k]) => { const [a0, a1] = ends(k); return a0 === m1 || a1 === m0; });
+      ranked.push(back || sorted[1]);
+    }
+    ranked = ranked.map((e) => e[1]);
     const bestKeys = ranked.map((g) => {
       let topKey = null, topCnt = -1;
       for (const [k, c] of g.pats) {
@@ -434,7 +450,6 @@ export function shapeForStops(line, stopPts) {
   return { p: encode(outPts), c: outCut };
 }
 
-// Wspólna obsługa /api/lines dla Netlify i Vercela.
 
 // Tramwaje, autobusy MPK oraz autobusy Mobilis (osobny plik ZTP).
 const FEEDS = [
