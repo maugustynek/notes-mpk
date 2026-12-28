@@ -55,7 +55,17 @@ const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 const arr = (x) => (Array.isArray(x) ? x : []);
 export function mergeData(a, b) {
   a = obj(a); b = obj(b);
-  const out = { visits: {}, mod: {}, reversed: {}, revMod: {}, archive: { lines: [], stops: [] } };
+  const out = { visits: {}, mod: {}, reversed: {}, revMod: {}, veh: {}, vehMod: {}, archive: { lines: [], stops: [] } };
+  // pojazdy: numer taborowy -> { at, line }; ostatnia zmiana wygrywa (vehMod)
+  const avh = obj(a.veh), bvh = obj(b.veh), avm = obj(a.vehMod), bvm = obj(b.vehMod);
+  for (const n of new Set([...Object.keys(avh), ...Object.keys(bvh), ...Object.keys(avm), ...Object.keys(bvm)])) {
+    if (n.length > 20) continue;
+    const ta = String(avm[n] || obj(avh[n]).at || ""), tb = String(bvm[n] || obj(bvh[n]).at || "");
+    const win = ta >= tb ? avh : bvh;
+    if (win[n]) { const v = obj(win[n]); out.veh[n] = { at: String(v.at || ""), ...(v.line ? { line: String(v.line).slice(0, 20) } : {}) }; }
+    const t = ta > tb ? ta : tb;
+    if (t) out.vehMod[n] = t;
+  }
   const av = obj(a.visits), bv = obj(b.visits), am = obj(a.mod), bm = obj(b.mod);
   for (const l of new Set([...Object.keys(av), ...Object.keys(bv), ...Object.keys(am), ...Object.keys(bm)])) {
     const avl = obj(av[l]), bvl = obj(bv[l]), aml = obj(am[l]), bml = obj(bm[l]);
@@ -96,7 +106,9 @@ function stripDates(d) {
     lines: arr(obj(d.archive).lines).map((x) => ({ ...x, archivedAt: null, visits: Object.fromEntries(Object.keys(obj(x.visits)).map((k) => [k, true])) })),
     stops: arr(obj(d.archive).stops).map((x) => ({ ...x, archivedAt: null, visitedAt: x.visitedAt ? true : null })),
   };
-  return { visits, reversed: obj(d.reversed), archive };
+  const veh = {};
+  for (const [n, v] of Object.entries(obj(d.veh))) veh[n] = { at: true, ...(obj(v).line ? { line: obj(v).line } : {}) };
+  return { visits, reversed: obj(d.reversed), veh, archive };
 }
 
 // ---------- logika ----------
