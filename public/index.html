@@ -56,6 +56,8 @@
   }
   .tab.active { color: #fff; border-bottom-color: var(--accent); }
   .tab .count { font-weight: 500; opacity: .75; font-size: 13px; margin-left: 4px; }
+  .tabs:has(> .tab:nth-child(4)) .tab { font-size: 13.5px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 8px 0 9px; min-width: 0; }
+  .tabs:has(> .tab:nth-child(4)) .tab .count { margin: 2px 0 0; font-size: 12px; }
 
   main { padding: 12px 12px calc(24px + var(--safe-b)); max-width: 720px; margin: 0 auto; }
 
@@ -553,7 +555,7 @@ const fmtDate = (iso) => (isDate(iso) ? new Date(iso).toLocaleString("pl-PL", { 
 const fmtTime = (iso) => (isDate(iso) ? new Date(iso).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "");
 const fmtDay = (iso) => (isDate(iso) ? new Date(iso).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 const TYPE_NAME = { tram: "Tramwaje", bus: "Autobusy" };
-const TAB_NAME = { tram: "Tramwaje", bus: "Autobusy", archive: "Archiwum" };
+const TAB_NAME = { tram: "Tramwaje", bus: "Autobusy", ridden: "Przejechane", archive: "Archiwum" };
 const TYPE_ONE = { tram: "tramwaj", bus: "autobus" };
 const lineList = (type) => state.dataset ? Object.values(state.dataset.lines).filter((l) => !type || l.type === type) : [];
 const visitsOf = (id) => state.visits[id] || {};
@@ -594,7 +596,7 @@ function nav(active) { activeNav = active; return ""; } // menu dokleja render()
 function navHtml(active) {
   const n = typeof pendingCount === "function" && loggedIn() ? pendingCount() : 0;
   const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}${key === "data" && n ? `<i class="nav-badge">${n}</i>` : ""}<span>${label}</span></a>`;
-  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/przejechane", "ridden", "Przejechane")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Konto")}</nav>`;
+  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Konto")}</nav>`;
 }
 function accChip() {
   if (!loggedIn()) return "";
@@ -612,9 +614,11 @@ function header(title, opts = {}) {
 // ================= Widoki =================
 function viewLines() {
   const counts = { tram: lineList("tram").length, bus: lineList("bus").length };
+  counts.ridden = state.dataset ? lineList().filter((l) => progress(l).done).length : 0;
   counts.archive = state.archive.lines.length + new Set(state.archive.stops.map((x) => x.lineId + "|" + x.archivedAt)).size;
-  const tabs = `<div class="tabs">${["tram", "bus", "archive"].map((t) => `<button class="tab ${ui.tab === t ? "active" : ""}" onclick="setTab('${t}')">${TAB_NAME[t]}${state.dataset ? `<span class="count">${counts[t]}</span>` : ""}</button>`).join("")}</div>`;
+  const tabs = `<div class="tabs">${["tram", "bus", "ridden", "archive"].map((t) => `<button class="tab ${ui.tab === t ? "active" : ""}" onclick="setTab('${t}')">${TAB_NAME[t]}${state.dataset ? `<span class="count">${counts[t]}</span>` : ""}</button>`).join("")}</div>`;
   if (ui.tab === "archive") return header("Notes MPK", { extra: tabs }) + `<main>${archiveBody()}</main>` + nav("lines");
+  if (ui.tab === "ridden") return header("Notes MPK", { extra: tabs }) + `<main>${riddenBody()}</main>` + nav("lines");
   let body;
   if (!state.dataset) {
     body = autoFetching || navigator.onLine !== false
@@ -705,11 +709,10 @@ function viewLine(id) {
   const rev = !!(state.reversed && state.reversed[id]);
   const view = lineView(l, rev);
   const order = view.order.map((i) => [l.stops[i], i]);
-  const plats = linePlatLabels(l, rev);
   const stops = order.map(([s, i]) => {
     const on = !!v[s];
     return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
-      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}${(plats.get(i) || []).map((x) => `<span class="plat-no">${esc(x)}</span>`).join("")}${isReq(l, s) ? REQ_TAG : ""}</span>
+      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}${isReq(l, s) ? REQ_TAG : ""}</span>
       ${on && isDate(v[s]) ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
   }).join("");
   const first = order[0][0], last = order[order.length - 1][0];
@@ -858,8 +861,9 @@ function viewStop(rawKey) {
     <p class="muted" style="text-align:center">Kliknij linię, aby otworzyć ją na tym przystanku.</p></main>` + nav("stops");
 }
 
-function viewRidden() {
-  if (!state.dataset) return header("Przejechane") + `<main><div class="empty"><h2>Brak danych</h2><p>Najpierw pobierz linie w zakładce Dane.</p></div></main>` + nav("ridden");
+function viewRidden() { ui.tab = "ridden"; return viewLines(); }
+function riddenBody() {
+  if (!state.dataset) return `<div class="empty"><h2>Brak danych</h2><p>Linie jeszcze się pobierają.</p></div>`;
   const all = lineList().map((l) => ({ l, p: progress(l), last: lastVisit(l.id) })).filter((x) => x.p.done);
   const isFull = (x) => x.p.done === x.p.total;
   const counts = { all: all.length, full: all.filter(isFull).length, part: all.filter((x) => !isFull(x)).length };
@@ -879,10 +883,9 @@ function viewRidden() {
       return items.length ? `<div class="section-title">${TYPE_NAME[t]} · ${items.length}</div>${items.map(card).join("")}` : "";
     }).join("");
   }
-  return header("Przejechane") + `<main>
-    <div class="chips">${chip("all", "Wszystkie", counts.all)}${chip("full", "W całości", counts.full)}${chip("part", "W trakcie", counts.part)}</div>
+  return `<div class="chips">${chip("all", "Wszystkie", counts.all)}${chip("full", "W całości", counts.full)}${chip("part", "W trakcie", counts.part)}</div>
     <div class="sortbar"><span>Sortuj:</span>${sortBtn("number", "numer")}${sortBtn("recent", "ostatnio jechane")}</div>
-    ${body}</main>` + nav("ridden");
+    ${body}`;
 }
 function setRidden(k, v) { ui[k] = v; render(); }
 
@@ -1031,7 +1034,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.1</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.3</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1079,7 +1082,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.1</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.3</p>
   </main>` + nav("data");
 }
 // ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
@@ -1087,7 +1090,7 @@ function viewMyAccounts() {
   if (!meInfo) { refreshMe(); return header("Moje konta", { back: true }) + `<main><div class="empty"><div class="spinner"></div></div></main>` + nav("data"); }
   const own = meInfo.accounts;
   return header("Moje konta", { back: true }) + `<main>
-    <div class="card"><p>Każde konto to osobny notes z własnym postępem. Stuknij konto, żeby ustawić je jako aktywne.</p></div>
+    <div class="card"><p>Każde konto to osobny notes z własnym postępem. Kliknij konto, żeby ustawić je jako aktywne.</p></div>
     <div class="acc-list">${own.map((a) => accRow(a, "owner")).join("") || `<div class="inbox-empty">Nie masz jeszcze konta.</div>`}</div>
     ${own.length < 5 ? `<button class="btn secondary block" style="margin-top:8px" onclick="newAccount()">+ Nowe konto (${own.length}/5)</button>` : `<p class="muted" style="text-align:center">Masz już 5 kont, czyli maksimum.</p>`}
     ${own.length ? `<div class="section-title">Obserwujący i edytorzy kont</div>${own.map(ownAccountBox).join("")}` : ""}
@@ -1099,7 +1102,7 @@ function viewFollowing() {
   const rows = [...editing.map((a) => [a, "editor"]), ...following.map((a) => [a, "follower"])];
   return header("Obserwowani", { back: true }) + `<main>
     <button class="btn block" onclick="addFriend()" style="margin-bottom:10px"><span class="bi">${ICON.addUser}</span>Dodaj znajomego</button>
-    ${rows.length ? `<div class="card"><p>Stuknij nazwę, żeby oglądać to konto (jako edytor możesz też zaliczać przystanki).</p>
+    ${rows.length ? `<div class="card"><p>Kliknij nazwę, żeby oglądać to konto (jako edytor możesz też zaliczać przystanki).</p>
       ${rows.map(([a, r]) => `<div class="person"><button class="pname plink" onclick="pickAccount('${esc(a.id)}')"><span class="avatar small ${r}">${r === "follower" ? "👁" : "✎"}</span><span><b>${esc(a.name)}</b> <span class="muted">(${esc(a.ownerName)}, ${ROLE_NAME[r]})</span></span></button>
         <span class="pbtns">${r === "editor" ? `<button class="mini-btn" onclick="accAction('removeEditor', { id: '${esc(a.id)}', uid: '${esc(auth.username.toLowerCase())}' }, 'Zrezygnowano z edycji.')">Przestań edytować</button>` : ""}<button class="mini-btn warn" onclick="accAction('unfollow', { id: '${esc(a.id)}' }, 'Przestałeś obserwować.')">Przestań obserwować</button></span></div>`).join("")}</div>`
       : `<div class="card"><p>Nie obserwujesz jeszcze żadnych kont. Kliknij <b>Dodaj znajomego</b>, żeby kogoś znaleźć.</p></div>`}
@@ -1395,6 +1398,38 @@ const DISTRICT_ACH = {
   d17: ["Na wzgórzach", "Szczyt Krzeszławic"],
   d18: ["Aleja Róż", "Przodownik pracy"],
 };
+// gminy wokół Krakowa: [zielone – wszystkie przystanki odwiedzone, złote – wszystkie zaliczone w całości]
+const GMINA_ACH = {
+  "Zabierzów": ["Przez Dolinki Krakowskie", "Pan na Zabierzowie"],
+  "Zielonki": ["Zielone przedmieścia", "Zielonkowy dziedzic"],
+  "Wieliczka": ["Szczypta soli", "Solny magnat"],
+  "Skawina": ["Nad Skawinką", "Skawiński włodarz"],
+  "Niepołomice": ["Królewskie łowy", "Kasztelan Niepołomic"],
+  "Liszki": ["Liszecka wycieczka", "Liszecki krakowiak"],
+  "Mogilany": ["Mogilańskie wzgórza", "Dziedzic Mogilan"],
+  "Michałowice": ["Michałowicki szlak", "Gospodarz Michałowic"],
+  "Kocmyrzów-Luborzyca": ["Ku Luborzycy", "Kocmyrzowski kasztelan"],
+  "Świątniki Górne": ["Zamek i klucz", "Świątnicki ślusarz"],
+  "Czernichów": ["Nad Wisłą w Czernichowie", "Czernichowski przewoźnik"],
+  "Biskupice": ["Biskupi spacer", "Biskupicki proboszcz"],
+  "Igołomia-Wawrzeńczyce": ["Wiślany gościniec", "Igołomski panicz"],
+  "Wielka Wieś": ["Wielka wycieczka", "Wielki z Wielkiej Wsi"],
+  "Krzeszowice": ["Uzdrowiskowy kurier", "Krzeszowicki hrabia"],
+  "Siepraw": ["Sieprawska droga", "Sieprawski sołtys"],
+  "Myślenice": ["Brama Beskidów", "Myślenicki zdobywca"],
+  "Dobczyce": ["Nad zalewem", "Pan na zamku w Dobczycach"],
+  "Słomniki": ["Słomnicki gościniec", "Słomnicki burmistrz"],
+  "Iwanowice": ["Dolina Dłubni", "Iwanowicki dziedzic"],
+  "Gdów": ["Gdowski szlak", "Gdowski wójt"],
+  "Kłaj": ["Puszczański przystanek", "Kłajski leśniczy"],
+  "Koniusza": ["Koniuszańskie pola", "Koniuszy"],
+  "Proszowice": ["Proszowicka ziemia", "Proszowicki starosta"],
+  "Skała": ["Bramy Ojcowa", "Skalny książę"],
+  "Jerzmanowice-Przeginia": ["Najwyższy szczyt Jury", "Jurajski wędrowiec"],
+  "Alwernia": ["Alwerniańska przygoda", "Strażak z Alwerni"],
+  "Brzeźnica": ["Brzeźnicka wycieczka", "Brzeźnicki dziedzic"],
+  "Spytkowice": ["Spytkowickie stawy", "Spytkowicki karp"],
+};
 const VISIT_STEPS = [[25, "Rozgrzewka", "🚶"], [50, "Bywalec przystanków", "🚏"], [100, "Setka na liczniku", "💯"], [200, "Łowca słupków", "🎯"], [500, "Krakowski nomada", "🧭"], [1000, "Tysiąc przystanków", "🗺️"]];
 const FULL_STEPS = [[25, "Perfekcjonista", "✨"], [50, "Dokładny jak rozkład", "🕰️"], [100, "Złota setka", "🥇"], [200, "Pedant tras", "📐"], [500, "Mistrz kasownika", "🎫"], [1000, "Legenda MPK", "👑"]];
 const STARTED_STEPS = [[25, "Wsiadam i jadę", "🎟️"], [50, "Kolekcjoner numerków", "🔢"], [75, "Miejski obieżyświat", "🧳"], [100, "Setka numerów", "📟"], [150, "Linijny zbieracz", "🗂️"], [200, "Znam każdy numer", "🧠"]];
@@ -1432,6 +1467,12 @@ function computeAchievements() {
     add(pid + "g", "dist", "🟢", names[0], `Odwiedź wszystkie przystanki: ${lab}`, r.visited, r.total);
     add(pid + "z", "dist", "🟡", names[1], `Zalicz w całości wszystkie przystanki: ${lab}`, r.full, r.total);
   }
+  // gminy: ta sama mechanika, tylko gminy, przez które jeździ jakakolwiek linia
+  if (st) for (const r of st.filter((x) => x.f.properties.kind === "gmina" && x.total > 0).sort((a, b) => a.f.properties.name.localeCompare(b.f.properties.name, "pl"))) {
+    const pr = r.f.properties, lab = pr.name, names = GMINA_ACH[lab] || [`Gość w gminie ${lab}`, `Złota gmina ${lab}`];
+    add(pr.id + "g", "gmina", "🟢", names[0], `Odwiedź wszystkie przystanki w gminie ${lab}`, r.visited, r.total);
+    add(pr.id + "z", "gmina", "🟡", names[1], `Zalicz w całości wszystkie przystanki w gminie ${lab}`, r.full, r.total);
+  }
   return list;
 }
 // zapamiętane zdobycze (per konto) i powiadomienie o nowych
@@ -1461,10 +1502,10 @@ function viewAchievements() {
   if (!regions) loadRegions().then(() => { checkAchievements(true); if (location.hash === "#/osiagniecia") refreshAfterSync(true); }).catch(() => {});
   const list = computeAchievements(), got = lsGet(achKey(), {}) || {};
   const done = list.filter((a) => a.done || got[a.id]).length;
-  const cats = [["dist", "Dzielnice Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["started", "Linie rozpoczęte (choć jeden przystanek)"], ["lines", "Linie zaliczone w całości"]];
+  const cats = [["dist", "Dzielnice Krakowa"], ["gmina", "Gminy wokół Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["started", "Linie rozpoczęte (choć jeden przystanek)"], ["lines", "Linie zaliczone w całości"]];
   const card = (a) => {
     const ok = a.done || got[a.id], pct = a.goal ? Math.round((a.cur / a.goal) * 100) : 0;
-    return `<div class="ach ${ok ? "ok" : ""} ${a.cat === "dist" && a.id.endsWith("z") ? "gold" : ""}">
+    return `<div class="ach ${ok ? "ok" : ""} ${(a.cat === "dist" || a.cat === "gmina") && a.id.endsWith("z") ? "gold" : ""}">
       <span class="ach-ico">${ok ? a.icon : "🔒"}</span>
       <span class="ach-body"><b>${esc(a.name)}</b><span class="ach-desc">${esc(a.desc)}</span>
         ${ok ? `<span class="ach-date">${got[a.id] ? "Zdobyte " + fmtDay(got[a.id]) : "Zdobyte"}</span>` : `<span class="ach-prog"><i style="width:${pct}%"></i></span><span class="ach-desc">${a.cur} / ${a.goal}</span>`}</span></div>`;
@@ -1567,7 +1608,7 @@ function regionsHtml() {
   const sortFn = (a, b) => b.visited / b.total - a.visited / a.total || b.visited - a.visited || a.f.properties.label.localeCompare(b.f.properties.label, "pl");
   const dz = st.filter((r) => r.f.properties.kind === "dzielnica").sort(sortFn);
   const gm = st.filter((r) => r.f.properties.kind === "gmina").sort(sortFn);
-  return `<div class="card reg-card"><p class="muted" style="margin:0 0 6px">Przystanek jest odwiedzony, gdy zaliczysz go na co najmniej jednej linii. Stuknij dzielnicę, żeby zobaczyć jej przystanki.</p>
+  return `<div class="card reg-card"><p class="muted" style="margin:0 0 6px">Przystanek jest odwiedzony, gdy zaliczysz go na co najmniej jednej linii. Kliknij dzielnicę, żeby zobaczyć jej przystanki.</p>
     <div class="reg-legend"><span><i style="background:var(--done)"></i>odwiedzone</span><span><i style="background:#e8b520"></i>zaliczone w całości</span></div>${dz.map(row).join("")}</div>
     ${gm.length ? `<div class="section-title">Gminy poza Krakowem</div><div class="card reg-card">${gm.map(row).join("")}</div>` : ""}`;
 }
@@ -1624,7 +1665,7 @@ function pickMapPlatform(k, i) {
 }
 function openStopFromMap(o) {
   pickMapStop(o.k, { keepView: true, at: o.c, label: o.label, ids: o.ids });
-  ui.mapStopClicked = true; // wybrany kliknięciem: znika po stuknięciu w puste miejsce mapy
+  ui.mapStopClicked = true; // wybrany kliknięciem: znika po kliknięciu w puste miejsce mapy
 }
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
@@ -1774,7 +1815,7 @@ function initMap() {
     drawRegions();
     drawAllStops();
     if (mapSel().length) drawLines(ui.mapFitId || "all");
-    else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
+    else document.getElementById("mapMsg").innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i kliknąć dowolny przystanek.</span>`;
     ui.mapFitId = null;
   }).catch((e) => {
     const m = document.getElementById("mapMsg");
@@ -1880,7 +1921,7 @@ function stopLinesPopup(name, label = "", onlyIds = null) {
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
   return `<div class="pop"><b>${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}${onlyIds ? (label ? `, stanowisko ${esc(label)}` : ", to stanowisko") : ""}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
     <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
-    <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div>
+    <div class="pop-s" style="margin:8px 0 0">Kliknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div>
     <button class="mini-btn warn" style="margin-top:6px" onclick="clearStopPin()">Usuń</button></div>`;
 }
 function clearStopPin() {
@@ -1891,7 +1932,7 @@ function clearStopPin() {
   renderMapPanel();
   drawAllStops();
   const msg = document.getElementById("mapMsg");
-  if (msg && !mapSel().length) msg.innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
+  if (msg && !mapSel().length) msg.innerHTML = `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i kliknąć dowolny przystanek.</span>`;
 }
 function removeMapLine(id) {
   ui.mapLines = mapSel().filter((x) => x !== id);
@@ -2059,7 +2100,7 @@ function drawLines(fit) {
     });
   }
   if (fit && fitPts.length) mapObj.fitBounds(L.latLngBounds(fitPts), { paddingTopLeft: [30, 80], paddingBottomRight: [30, ui.mapCollapsed ? 90 : 170] });
-  document.getElementById("mapMsg").innerHTML = sel.length || stopMarker ? "" : `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i stuknąć dowolny przystanek.</span>`;
+  document.getElementById("mapMsg").innerHTML = sel.length || stopMarker ? "" : `<span>Wyszukaj linię albo przystanek. Możesz też przybliżyć mapę i kliknąć dowolny przystanek.</span>`;
   ui.mapSimplified = simplified;
   renderMapPanel();
 }
@@ -2536,8 +2577,8 @@ async function installApp() {
   if (isIOS()) {
     const notSafari = /crios|fxios|edgios/i.test(navigator.userAgent);
     modal(`<h2>Instalacja na iPhonie</h2>${notSafari ? `<p class="muted"><b>Najpierw otwórz tę stronę w Safari.</b> Z innych przeglądarek na iPhonie instalacja bywa niedostępna.</p>` : ""}
-      <ol class="steps"><li>Stuknij przycisk <b>Udostępnij</b> <span class="kbd">⬆︎</span> na pasku Safari (na dole ekranu albo obok adresu).</li>
-      <li>Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Stuknij <b>Dodaj</b> w prawym górnym rogu.</li></ol>
+      <ol class="steps"><li>Kliknij przycisk <b>Udostępnij</b> <span class="kbd">⬆︎</span> na pasku Safari (na dole ekranu albo obok adresu).</li>
+      <li>Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Kliknij <b>Dodaj</b> w prawym górnym rogu.</li></ol>
       <div class="actions"><button class="btn" onclick="closeModal()">Rozumiem</button></div>`);
   } else {
     modal(`<h2>Instalacja na telefonie</h2><ol class="steps"><li>Otwórz menu przeglądarki <span class="kbd">⋮</span> w prawym górnym rogu.</li>
