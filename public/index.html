@@ -342,7 +342,13 @@
   .dir-note { font-size: 12.5px; color: var(--muted); background: #f6f4ef; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
   .pop-sub { font-size: 12px; color: var(--muted); margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
   .plat-tip { cursor: pointer; }
-  .leaflet-tooltip.all-tip { font-size: 11px; padding: 1px 5px; opacity: 0.92; }
+  .mr.has-plats { border-bottom: 0; padding-bottom: 4px; }
+  .mr-plats { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px 62px; border-bottom: 1px solid var(--line); }
+  .plat-chip { border: 1px solid var(--line); background: #f6f4ef; border-radius: 8px; font-weight: 800; font-size: 12.5px; padding: 4px 9px; cursor: pointer; color: var(--ink); }
+  .plat-sec { display: flex; align-items: center; gap: 4px; }
+  .stop-name .plat-no { margin-left: 6px; font-size: 11px; vertical-align: 1px; }
+  .leaflet-tooltip.all-tip { font-size: 11px; padding: 1px 5px; opacity: 1; background: rgba(255,255,255,0.55); border-color: rgba(255,255,255,0.4); box-shadow: none; color: #111; }
+  .leaflet-tooltip.all-tip::before { display: none; }
   .profile-links { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
   .profile-links .profile-ach { margin: 0; }
   .plink { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-size: 14px; }
@@ -674,6 +680,19 @@ function lineView(l, rev) {
   if (rev) order.reverse();
   return { order, perDir: false };
 }
+// numery stanowisk (01, 02…), na których linia zatrzymuje się na danym przystanku (dla pokazywanego kierunku)
+function linePlatLabels(l, rev) {
+  const view = lineView(l, rev), out = new Map();
+  const dirs = (l.dirs || []).filter((d) => d.s && d.pp);
+  const use = view.perDir ? [dirs[rev ? 1 : 0]].filter(Boolean) : dirs;
+  for (const d of use) d.s.forEach((si, k) => {
+    const lb = d.pp[k] && d.pp[k][2];
+    if (!lb) return;
+    if (!out.has(si)) out.set(si, []);
+    if (!out.get(si).includes(lb)) out.get(si).push(lb);
+  });
+  return out;
+}
 function lineEnds(l, rev) {
   const { order } = lineView(l, rev);
   return [l.stops[order[0]], l.stops[order[order.length - 1]]];
@@ -686,10 +705,11 @@ function viewLine(id) {
   const rev = !!(state.reversed && state.reversed[id]);
   const view = lineView(l, rev);
   const order = view.order.map((i) => [l.stops[i], i]);
+  const plats = linePlatLabels(l, rev);
   const stops = order.map(([s, i]) => {
     const on = !!v[s];
     return `<button class="stop ${on ? "on" : ""}" data-i="${i}" onclick="toggleStop('${esc(id)}', ${i})">
-      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}${isReq(l, s) ? REQ_TAG : ""}</span>
+      <span class="rail"></span><span class="check"></span><span class="stop-name">${esc(s)}${(plats.get(i) || []).map((x) => `<span class="plat-no">${esc(x)}</span>`).join("")}${isReq(l, s) ? REQ_TAG : ""}</span>
       ${on && isDate(v[s]) ? `<span class="stop-date">${fmtDay(v[s])}<br>${fmtTime(v[s])}</span>` : ""}</button>`;
   }).join("");
   const first = order[0][0], last = order[order.length - 1][0];
@@ -819,7 +839,21 @@ function viewStop(rawKey) {
     <div class="detail-head"><div style="margin-bottom:8px">${stopTypeTag(keyType(k))} <span class="muted">przystanek ${TYPE_STOP[keyType(k)]}${regionOfStopText(k)}</span></div>
       <div class="meta" style="margin-top:0"><span>Zaliczony na <b>${done}</b> z ${ls.length} ${plLines(ls.length)}</span><span>${ls.length ? Math.round((done / ls.length) * 100) : 0}%</span></div>
       <div class="bar"><i style="width:${ls.length ? ((done / ls.length) * 100).toFixed(1) : 0}%"></i></div></div>
-    ${ls.map(card).join("")}
+    ${(() => {
+      // linie pogrupowane według stanowisk (01, 02…), jeśli przystanek ma ich kilka
+      const byLabel = new Map();
+      for (const pl of stopPlatforms(k)) if (pl.label) {
+        if (!byLabel.has(pl.label)) byLabel.set(pl.label, []);
+        for (const id of pl.ids) if (!byLabel.get(pl.label).includes(id)) byLabel.get(pl.label).push(id);
+      }
+      if (byLabel.size < 2) return ls.map(card).join("");
+      const labels = [...byLabel.keys()].sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+      const seen = new Set(labels.flatMap((x) => byLabel.get(x)));
+      const rest = ls.filter((l) => !seen.has(l.id));
+      return labels.map((lb) => `<div class="section-title plat-sec">Stanowisko <span class="plat-no">${esc(lb)}</span></div>` +
+        ls.filter((l) => byLabel.get(lb).includes(l.id)).map(card).join("")).join("") +
+        (rest.length ? `<div class="section-title plat-sec">Pozostałe</div>` + rest.map(card).join("") : "");
+    })()}
     ${other ? `<button class="btn secondary block" style="margin-top:6px" onclick="openStop(this.dataset.k)" data-k="${esc(other)}">Przystanek ${TYPE_STOP[keyType(other)]} o tej nazwie ›</button>` : ""}
     <p class="muted" style="text-align:center">Kliknij linię, aby otworzyć ją na tym przystanku.</p></main>` + nav("stops");
 }
@@ -997,7 +1031,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.0</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.1</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1045,7 +1079,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.0</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.1</p>
   </main>` + nav("data");
 }
 // ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
@@ -1543,7 +1577,7 @@ const KRAKOW = [50.0614, 19.9372];
 let leafletReady = null, mapObj = null, mapLayer = null, mapMarkers = [], stopMarker = null, stopPlatLayer = null, allStopsLayer = null, allPlatCache = null;
 // ---------- wszystkie przystanki na mapie (bez wyszukiwania) ----------
 // Po przybliżeniu mapa pokazuje każde stanowisko (np. „Rondo Czyżyńskie 03”); kliknięcie działa jak wyszukanie przystanku.
-const ALL_STOPS_ZOOM = 15, ALL_LABELS_ZOOM = 16;
+const ALL_STOPS_ZOOM = 16, ALL_LABELS_ZOOM = 18;
 function allPlatforms() {
   const key = state.dataset ? state.dataset.fetchedAt : null;
   if (allPlatCache && allPlatCache.key === key) return allPlatCache.list;
@@ -1551,8 +1585,8 @@ function allPlatforms() {
   for (const l of lineList()) for (const pl of platformsOf(l)) {
     const name = l.stops[pl.si]; if (!name) continue;
     const k = stopKey(l.type, name), id = k + "|" + pl.c[0].toFixed(5) + "," + pl.c[1].toFixed(5);
-    if (!map.has(id)) map.set(id, { c: pl.c, k, name, label: pl.label, type: l.type, lines: [] });
-    const o = map.get(id); if (!o.lines.includes(l.number)) o.lines.push(l.number);
+    if (!map.has(id)) map.set(id, { c: pl.c, k, name, label: pl.label, type: l.type, lines: [], ids: [] });
+    const o = map.get(id); if (!o.ids.includes(l.id)) { o.ids.push(l.id); o.lines.push(l.number); }
   }
   const list = [...map.values()];
   list.forEach((o) => o.lines.sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b)));
@@ -1570,7 +1604,7 @@ function drawAllStops() {
   if (z < ALL_STOPS_ZOOM) return;
   const b = mapObj.getBounds().pad(0.15);
   const vis = allPlatforms().filter((o) => b.contains(o.c) && o.k !== ui.mapStop);
-  const labels = z >= ALL_LABELS_ZOOM && vis.length <= 350;
+  const labels = z >= ALL_LABELS_ZOOM && vis.length <= 400;
   for (const o of vis) {
     const m = L.circleMarker(o.c, { pane: "allstops", radius: z >= 17 ? 6 : 5, color: "#fff", weight: 2, fillColor: o.type === "tram" ? "#c8102e" : "#1d4478", fillOpacity: 0.9 });
     const txt = `${o.name}${o.label ? " " + o.label : ""}`;
@@ -1582,8 +1616,15 @@ function drawAllStops() {
   }
 }
 // to samo, co wybranie przystanku w wyszukiwarce, ale bez przeskakiwania widoku mapy
+// wybór jednego stanowiska z wyników wyszukiwania: okienko tylko z liniami z tego stanowiska
+function pickMapPlatform(k, i) {
+  const pl = stopPlatforms(k)[i];
+  if (!pl) { pickMapStop(k); return; }
+  pickMapStop(k, { keepView: true, at: pl.c, label: pl.label, ids: pl.ids, center: true });
+}
 function openStopFromMap(o) {
-  pickMapStop(o.k, { keepView: true, at: o.c, label: o.label });
+  pickMapStop(o.k, { keepView: true, at: o.c, label: o.label, ids: o.ids });
+  ui.mapStopClicked = true; // wybrany kliknięciem: znika po stuknięciu w puste miejsce mapy
 }
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
@@ -1717,7 +1758,13 @@ function initMap() {
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapObj);
     L.control.zoom({ position: "bottomright" }).addTo(mapObj);
     mapLayer = L.layerGroup().addTo(mapObj);
-    mapObj.on("click", () => { const r = document.getElementById("mapResults"); if (r) r.innerHTML = ""; if (ui.mapFiltersOpen) toggleMapFilters(); });
+    mapObj.on("click", (e) => {
+      const t = e && e.originalEvent && e.originalEvent.target;
+      if (t && t.classList && t.classList.contains("leaflet-interactive")) return; // klik w znacznik, nie w puste miejsce
+      const r = document.getElementById("mapResults"); if (r) r.innerHTML = "";
+      if (ui.mapFiltersOpen) toggleMapFilters();
+      if (ui.mapStopClicked && ui.mapStop) clearStopPin();
+    });
     renderMapFilters();
     mapObj.on("zoomend", restyleMap);
     mapObj.on("moveend", drawAllStops);
@@ -1744,7 +1791,11 @@ function mapSearch(v) {
   const res = [...byNum, ...byStop].slice(0, 6);
   const stopKeys = [...stopIndex().keys()].filter((k) => norm(keyName(k)).includes(q))
     .sort((a, b) => (norm(keyName(a)).startsWith(q) ? 0 : 1) - (norm(keyName(b)).startsWith(q) ? 0 : 1) || keyName(a).localeCompare(keyName(b), "pl") || (keyType(a) === "tram" ? -1 : 1)).slice(0, 6);
-  const stopsHtml = stopKeys.map((k) => `<button class="mr" onclick="pickMapStop(this.dataset.n)" data-n="${esc(k)}"><span class="mr-pin">${ICON.stops}</span><span class="mr-t"><b>${esc(keyName(k))}</b><span class="mr-sub">przystanek ${TYPE_STOP[keyType(k)]} · ${stopIndex().get(k).length} ${plLines(stopIndex().get(k).length)}</span></span></button>`).join("");
+  const stopsHtml = stopKeys.map((k) => {
+    const pls = stopPlatforms(k).map((pl, i) => [pl, i]).filter(([pl]) => pl.label).sort((a, b) => a[0].label.localeCompare(b[0].label, "pl", { numeric: true }));
+    return `<button class="mr${pls.length > 1 ? " has-plats" : ""}" onclick="pickMapStop(this.dataset.n)" data-n="${esc(k)}"><span class="mr-pin">${ICON.stops}</span><span class="mr-t"><b>${esc(keyName(k))}</b><span class="mr-sub">przystanek ${TYPE_STOP[keyType(k)]} · ${stopIndex().get(k).length} ${plLines(stopIndex().get(k).length)}</span></span></button>` +
+      (pls.length > 1 ? `<div class="mr-plats">${pls.map(([pl, i]) => `<button class="plat-chip" onclick="pickMapPlatform(this.dataset.n, ${i})" data-n="${esc(k)}" title="Linie: ${esc(pl.lines.join(", "))}">${esc(pl.label)}</button>`).join("")}</div>` : "");
+  }).join("");
   const linesHtml = res.map((l) => `<button class="mr" onclick="pickMapLine('${esc(l.id)}')"><span class="badge mini ${cls(l)}">${esc(l.number)}</span><span class="mr-t">${esc(l.from)} – ${esc(l.to)}</span></button>`).join("");
   box.innerHTML = stopsHtml || linesHtml
     ? (stopsHtml ? `<div class="mr-h">Przystanki</div>${stopsHtml}` : "") + (linesHtml ? `<div class="mr-h">Linie</div>${linesHtml}` : "")
@@ -1783,8 +1834,8 @@ function stopPlatforms(k) {
     const si = l.stops.indexOf(name);
     for (const pl of platformsOf(l)) if (pl.si === si) {
       const key = pl.c[0] + "," + pl.c[1];
-      if (!map.has(key)) map.set(key, { c: pl.c, label: pl.label, lines: [] });
-      map.get(key).lines.push(l.number);
+      if (!map.has(key)) map.set(key, { c: pl.c, label: pl.label, lines: [], ids: [] });
+      const o = map.get(key); if (!o.ids.includes(l.id)) { o.ids.push(l.id); o.lines.push(l.number); }
     }
   }
   return [...map.values()];
@@ -1795,6 +1846,7 @@ function stopPos(k) {
   return [pls.reduce((a, p) => a + p.c[0], 0) / pls.length, pls.reduce((a, p) => a + p.c[1], 0) / pls.length];
 }
 function pickMapStop(name, opt = {}) {
+  ui.mapStopClicked = false;
   const q = document.getElementById("mapq");
   q.value = ""; q.blur();
   document.getElementById("mapResults").innerHTML = "";
@@ -1807,12 +1859,13 @@ function pickMapStop(name, opt = {}) {
   // stanowiska wyszukanego przystanku jako małe kropki z numerami
   stopPlatLayer = L.layerGroup(stopPlatforms(name).map((pl) => L.circleMarker(pl.c, { radius: 6, color: "#fff", weight: 2, fillColor: "#f2a900", fillOpacity: 1 })
     .bindTooltip(`${pl.label ? pl.label + " · " : ""}linie ${pl.lines.join(", ")}`, { permanent: true, interactive: true, direction: "right", offset: [6, 0], className: "plat-tip" })
-    .bindPopup(() => stopLinesPopup(name, pl.label), { closeButton: false, minWidth: 210, maxWidth: 260 }))).addTo(mapObj);
+    .bindPopup(() => stopLinesPopup(name, pl.label, pl.ids), { closeButton: false, minWidth: 210, maxWidth: 260, autoPanPaddingTopLeft: [12, 100], autoPanPaddingBottomRight: [12, 110] }))).addTo(mapObj);
   stopMarker = L.marker(pos, { icon: L.divIcon({ className: "stop-pin", html: `<span></span>`, iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mapObj);
   stopMarker.bindPopup(() => stopLinesPopup(name), { closeButton: false, minWidth: 210, maxWidth: 260 });
+  if (opt.center) mapObj.setView(opt.at, Math.max(mapObj.getZoom(), 17));
   if (opt.keepView) {
     // kliknięto stanowisko na mapie: okienko z liniami otwiera się przy klikniętym stanowisku
-    L.popup({ closeButton: false, minWidth: 210, maxWidth: 260, autoPanPaddingTopLeft: [12, 100], autoPanPaddingBottomRight: [12, 110] }).setLatLng(opt.at).setContent(stopLinesPopup(name, opt.label)).openOn(mapObj);
+    L.popup({ closeButton: false, minWidth: 210, maxWidth: 260, autoPanPaddingTopLeft: [12, 100], autoPanPaddingBottomRight: [12, 110] }).setLatLng(opt.at).setContent(stopLinesPopup(name, opt.label, opt.ids)).openOn(mapObj);
   } else {
     mapObj.setView(pos, Math.max(mapObj.getZoom(), 16));
     stopMarker.openPopup();
@@ -1820,19 +1873,20 @@ function pickMapStop(name, opt = {}) {
   renderMapPanel();
   drawAllStops();
 }
-function stopLinesPopup(name, label = "") {
+// onlyIds: linie zatrzymujące się na jednym stanowisku (np. 01); bez tego – wszystkie linie przystanku
+function stopLinesPopup(name, label = "", onlyIds = null) {
   const k = name; name = keyName(k);
-  const ls = (stopIndex().get(k) || []).slice().sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
+  const ls = (stopIndex().get(k) || []).filter((l) => !onlyIds || onlyIds.includes(l.id)).sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
   const done = ls.filter((l) => visitsOf(l.id)[name]).length;
-  return `<div class="pop"><b>${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
+  return `<div class="pop"><b>${esc(name)}${label ? ` <span class="plat-no">${esc(label)}</span>` : ""}</b><div class="pop-s">przystanek ${TYPE_STOP[keyType(k)]}${onlyIds ? (label ? `, stanowisko ${esc(label)}` : ", to stanowisko") : ""}</div><div class="pop-s">Zaliczony na ${done} z ${ls.length} ${plLines(ls.length)}</div>
     <div class="pop-lines">${ls.map((l) => `<button class="pop-line ${visitsOf(l.id)[name] ? "on" : ""}" onclick="pickMapLine('${esc(l.id)}')" title="Pokaż linię"><span class="badge mini ${cls(l)}">${esc(l.number)}</span></button>`).join("")}</div>
     <div class="pop-s" style="margin:8px 0 0">Stuknij linię, żeby zobaczyć jej trasę. Zielona obwódka: zaliczona.</div>
-    <button class="mini-btn warn" style="margin-top:6px" onclick="clearStopPin()">Usuń przystanek z mapy</button></div>`;
+    <button class="mini-btn warn" style="margin-top:6px" onclick="clearStopPin()">Usuń</button></div>`;
 }
 function clearStopPin() {
   if (stopMarker) { stopMarker.remove(); stopMarker = null; }
   if (stopPlatLayer) { stopPlatLayer.remove(); stopPlatLayer = null; }
-  ui.mapStop = null;
+  ui.mapStop = null; ui.mapStopClicked = false;
   if (mapObj) mapObj.closePopup();
   renderMapPanel();
   drawAllStops();
