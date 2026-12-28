@@ -1054,7 +1054,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.6</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.7</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1102,7 +1102,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.6</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.7</p>
   </main>` + nav("data");
 }
 // ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
@@ -1900,8 +1900,8 @@ function initMap() {
     mapObj.on("zoomend", restyleMap);
     mapObj.on("moveend", drawAllStops);
     mapObj.on("zoomend", () => el.classList.toggle("reg-small", mapObj.getZoom() < 12));
-    // podpisy stanowisk wyszukanego przystanku: przy przybliżaniu najpierw sam numer, potem nic
-    const platZoom = () => { const z = mapObj.getZoom(); el.classList.toggle("plat-short", z >= 17); el.classList.toggle("plat-hide", z >= 18); };
+    // podpisy stanowisk wyszukanego przystanku: przy oddalaniu najpierw sam numer, potem nic
+    const platZoom = () => { const z = mapObj.getZoom(); el.classList.toggle("plat-short", z === 15); el.classList.toggle("plat-hide", z <= 14); };
     mapObj.on("zoomend", platZoom); platZoom();
     el.classList.toggle("reg-small", mapObj.getZoom() < 12);
     regionLayer = null;
