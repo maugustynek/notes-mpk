@@ -344,6 +344,29 @@
   .dir-note { font-size: 12.5px; color: var(--muted); background: #f6f4ef; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
   .pop-sub { font-size: 12px; color: var(--muted); margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
   .plat-tip { cursor: pointer; }
+  .veh-btn { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .veh-btn .bi svg { width: 20px; height: 20px; }
+  .veh-sum { padding: 12px 14px; }
+  .veh-add { padding: 12px; }
+  .veh-row { display: flex; gap: 8px; }
+  .veh-row .search { margin: 0; flex: 1; }
+  .veh-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; }
+  .veh-line .rev-mini { margin-left: auto; }
+  .veh-model { padding: 0; overflow: hidden; }
+  .veh-head { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 12px 14px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+  .veh-photo, .veh-ph { width: 96px; height: 40px; object-fit: contain; flex: none; display: flex; align-items: center; justify-content: center; position: relative; }
+  .veh-ph.tram { color: #c8102e; } .veh-ph.bus { color: #1d4478; }
+  .veh-ph i { position: absolute; font-style: normal; font-weight: 800; color: #fff; font-size: 16px; top: 8px; }
+  .veh-sil { width: 96px; height: 34px; }
+  .veh-mt { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .veh-mt .bar { margin-top: 3px; }
+  .veh-arrow { color: var(--muted); }
+  .veh-grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px; }
+  .veh-add .veh-grid { padding: 10px 0 0; }
+  .veh-sub { font-size: 12px; font-weight: 700; color: var(--muted); padding: 4px 14px 6px; }
+  .veh-chip { border: 1.5px solid var(--line); background: #fff; border-radius: 8px; font-weight: 700; font-size: 13px; padding: 5px 9px; cursor: pointer; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .veh-chip.on { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }
+  .veh-chip:disabled { cursor: default; }
   .mr.has-plats { border-bottom: 0; padding-bottom: 4px; }
   .mr-plats { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px 62px; border-bottom: 1px solid var(--line); }
   .plat-chip { border: 1px solid var(--line); background: #f6f4ef; border-radius: 8px; font-weight: 800; font-size: 12.5px; padding: 4px 9px; cursor: pointer; color: var(--ink); }
@@ -503,7 +526,7 @@
 "use strict";
 // ================= Stan i zapis =================
 const STORAGE_KEY = "notes-mpk-v1";
-const EMPTY = () => ({ version: 1, dataset: null, visits: {}, archive: { lines: [], stops: [] }, reversed: {}, mod: {}, revMod: {} });
+const EMPTY = () => ({ version: 1, dataset: null, visits: {}, archive: { lines: [], stops: [] }, reversed: {}, mod: {}, revMod: {}, veh: {}, vehMod: {} });
 
 function load() {
   try {
@@ -517,11 +540,12 @@ let state = load();
 // zapisy sprzed wprowadzenia kont (przenoszone na pierwsze konto)
 const legacyData = state.migrated ? null : { visits: state.visits, mod: state.mod, reversed: state.reversed, revMod: state.revMod, archive: state.archive };
 const legacyCount = () => (legacyData ? Object.values(legacyData.visits || {}).reduce((a, v) => a + Object.keys(v).length, 0) : 0);
-const ACC_FIELDS = ["visits", "mod", "reversed", "revMod", "archive"];
+const ACC_FIELDS = ["visits", "mod", "reversed", "revMod", "archive", "veh", "vehMod"];
 function accFields() { const o = {}; for (const k of ACC_FIELDS) o[k] = state[k]; return o; }
 function setAccFields(d) {
   d = d || {};
   state.visits = d.visits || {}; state.mod = d.mod || {}; state.reversed = d.reversed || {}; state.revMod = d.revMod || {};
+  state.veh = d.veh || {}; state.vehMod = d.vehMod || {};
   state.archive = cleanArchive(d.archive);
 }
 function save(fromSync) {
@@ -578,6 +602,7 @@ let ui = { tab: "tram", query: "", rFilter: "all", rSort: "number", stopQuery: "
 
 // ================= Ikony =================
 const ICON = {
+  vehicle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="11" rx="2.5"/><path d="M2.5 11h19M7 5v6M12 5v6M17 5v6"/><circle cx="7" cy="18.5" r="1.6"/><circle cx="17" cy="18.5" r="1.6"/></svg>',
   lines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2 -4M15 21l2 -4"/><circle cx="9" cy="14" r=".6" fill="currentColor"/><circle cx="15" cy="14" r=".6" fill="currentColor"/></svg>',
   stops: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   ridden: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg>',
@@ -596,7 +621,7 @@ function nav(active) { activeNav = active; return ""; } // menu dokleja render()
 function navHtml(active) {
   const n = typeof pendingCount === "function" && loggedIn() ? pendingCount() : 0;
   const item = (href, key, label) => `<a href="${href}" class="${active === key ? "active" : ""}">${ICON[key]}${key === "data" && n ? `<i class="nav-badge">${n}</i>` : ""}<span>${label}</span></a>`;
-  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Konto")}</nav>`;
+  return `<nav class="topnav">${item("#/", "lines", "Linie")}${item("#/przystanki", "stops", "Przystanki")}${item("#/pojazdy", "vehicle", "Pojazdy")}${item("#/statystyki", "stats", "Statystyki")}${item("#/mapa", "map", "Mapa")}${item("#/dane", "data", "Konto")}</nav>`;
 }
 function accChip() {
   if (!loggedIn()) return "";
@@ -609,6 +634,167 @@ function roBanner() {
 }
 function header(title, opts = {}) {
   return `<header class="top"><div class="top-row">${opts.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Wstecz">‹</button>` : ""}<h1>${title}</h1>${opts.back || opts.noChip ? "" : accChip()}</div>${opts.extra || ""}</header>${roBanner()}`;
+}
+
+// ================= Pojazdy =================
+// Katalog modeli: /vehicles.json (model → numery taborowe); numery widziane w ruchu: /api/vehicles?seen=1.
+// Zaliczenie pojazdu: state.veh[numer] = { at, line? } – raz na pojazd, z datą i godziną.
+let vehCatalog = null, vehSeen = null, vehLoading = false, vehBooted = false, vehIndexCache = null;
+const VEH_SEEN_TTL = 10 * 60 * 1000;
+function vehBoot() {
+  if (vehBooted) return;
+  vehBooted = true;
+  vehCatalog = lsGet("notes-mpk-vcat", null);
+  vehSeen = lsGet("notes-mpk-vseen", null);
+}
+function loadVehData(force) {
+  vehBoot();
+  if (vehLoading) return;
+  const fresh = vehSeen && Date.now() - (vehSeen.fetchedAt || 0) < VEH_SEEN_TTL;
+  if (!force && vehCatalog && fresh) return;
+  vehLoading = true;
+  Promise.allSettled([
+    fetch("/vehicles.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { vehCatalog = d; lsSet("notes-mpk-vcat", d); }),
+    fetch("/api/vehicles?seen=1").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { vehSeen = { fetchedAt: Date.now(), seen: d.seen || {} }; lsSet("notes-mpk-vseen", vehSeen); }),
+  ]).finally(() => { vehLoading = false; vehIndexCache = null; if (location.hash.startsWith("#/pojazdy")) refreshAfterSync(true); });
+}
+const vehNorm = (n) => String(n || "").trim().toUpperCase().replace(/\s+/g, "");
+// numer → model z katalogu (lista numerów albo zakresy [prefiks, od, do])
+function vehIndex() {
+  vehBoot();
+  if (vehIndexCache) return vehIndexCache;
+  const byNum = new Map(), models = (vehCatalog && vehCatalog.models) || [];
+  for (const m of models) {
+    for (const n of m.nums || []) byNum.set(vehNorm(n), m);
+    for (const [pre, a, b] of m.ranges || []) for (let i = a; i <= b; i++) byNum.set(vehNorm(pre + String(i).padStart(3, "0")), m);
+  }
+  const withdrawn = new Set(((vehCatalog && vehCatalog.withdrawn) || []).map(vehNorm));
+  vehIndexCache = { byNum, models, withdrawn };
+  return vehIndexCache;
+}
+function modelNums(m) {
+  const out = [...(m.nums || []).map(vehNorm)];
+  for (const [pre, a, b] of m.ranges || []) for (let i = a; i <= b; i++) out.push(vehNorm(pre + String(i).padStart(3, "0")));
+  const w = vehIndex().withdrawn;
+  return [...new Set(out)].filter((n) => !w.has(n) || vehDone(n));
+}
+const vehDone = (n) => !!(state.veh && state.veh[n]);
+const vehSeenMap = () => { vehBoot(); return (vehSeen && vehSeen.seen) || {}; };
+function vehToggle(num, lineId) {
+  if (readOnly()) return;
+  const n = vehNorm(num); if (!n) return;
+  state.veh ||= {}; state.vehMod ||= {};
+  if (state.veh[n]) delete state.veh[n];
+  else state.veh[n] = { at: nowIso(), ...(lineId ? { line: lineId } : {}) };
+  state.vehMod[n] = nowIso();
+  save();
+  if (typeof scheduleSync === "function") scheduleSync();
+  refreshAfterSync(true);
+}
+function vehAdd(lineId) {
+  const inp = document.getElementById("vehq");
+  const n = vehNorm(inp && inp.value);
+  if (!n) { showToast("Wpisz numer taborowy, np. HY412."); return; }
+  if (n.length > 12) { showToast("Za długi numer taborowy."); return; }
+  if (vehDone(n)) { showToast(`${n} jest już zaliczony.`); return; }
+  ui.vehQuery = "";
+  vehToggle(n, lineId);
+  const m = vehIndex().byNum.get(n);
+  const l = lineId && state.dataset ? state.dataset.lines[lineId] : null;
+  showToast(`Zaliczono ${n}${m ? " · " + m.name : ""}${l ? " · linia " + l.number : ""}`);
+}
+function vehSearch(v) {
+  ui.vehQuery = v;
+  const box = document.getElementById("vehRes"); if (!box) return;
+  const q = vehNorm(v);
+  if (!q) { box.innerHTML = ""; return; }
+  const known = new Set([...vehIndex().byNum.keys(), ...Object.keys(vehSeenMap()).map(vehNorm), ...Object.keys(state.veh || {})]);
+  const hits = [...known].filter((n) => n.includes(q)).sort((a, b) => a.localeCompare(b, "pl", { numeric: true })).slice(0, 12);
+  box.innerHTML = hits.map((n) => vehChip(n, ui.vehLine)).join("") || `<span class="muted">Tego numeru nie ma jeszcze na liście – możesz go zaliczyć przyciskiem „Zalicz”.</span>`;
+}
+function vehChip(n, lineId) {
+  const v = state.veh && state.veh[n];
+  const l = v && v.line && state.dataset ? state.dataset.lines[v.line] : null;
+  const title = v ? `Zaliczony${isDate(v.at) ? " " + fmtDate(v.at) : ""}${l ? ", linia " + l.number : ""}` : "Kliknij, żeby zaliczyć";
+  return `<button class="veh-chip ${v ? "on" : ""}" ${readOnly() ? "disabled" : ""} onclick="vehToggle('${esc(n)}'${lineId ? `, '${esc(lineId)}'` : ""})" title="${esc(title)}">${esc(n)}</button>`;
+}
+// sylwetka zastępcza, dopóki model nie ma zdjęcia
+const VEH_SIL = {
+  tram: '<svg viewBox="0 0 120 40" class="veh-sil"><rect x="4" y="10" width="112" height="20" rx="5" fill="currentColor" opacity=".85"/><rect x="10" y="14" width="100" height="7" rx="2" fill="#fff" opacity=".7"/><path d="M50 10l10-7 10 7" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="22" cy="33" r="4" fill="currentColor"/><circle cx="98" cy="33" r="4" fill="currentColor"/><circle cx="60" cy="33" r="4" fill="currentColor"/></svg>',
+  bus: '<svg viewBox="0 0 120 40" class="veh-sil"><rect x="6" y="8" width="108" height="24" rx="6" fill="currentColor" opacity=".85"/><rect x="12" y="12" width="96" height="8" rx="2" fill="#fff" opacity=".7"/><circle cx="28" cy="33" r="5" fill="currentColor"/><circle cx="92" cy="33" r="5" fill="currentColor"/></svg>',
+};
+function vehOpenToggle(key) { ui.vehOpen = ui.vehOpen === key ? null : key; render(); }
+function vehModelCard(m) {
+  const nums = modelNums(m), done = nums.filter(vehDone).length, open = ui.vehOpen === m.id;
+  const pic = m.photo ? `<img class="veh-photo" src="${esc(m.photo)}" alt="" loading="lazy">` : `<span class="veh-ph ${m.type}">${VEH_SIL[m.type] || VEH_SIL.bus}</span>`;
+  return `<div class="card veh-model ${open ? "open" : ""}">
+    <button class="veh-head" onclick="vehOpenToggle('${esc(m.id)}')">
+      ${pic}<span class="veh-mt"><b>${esc(m.name)}</b><span class="muted">${done} / ${nums.length} zaliczonych</span>
+      <span class="bar"><i style="width:${nums.length ? ((done / nums.length) * 100).toFixed(1) : 0}%"></i></span></span><span class="veh-arrow">${open ? "▴" : "▾"}</span></button>
+    ${open ? `<div class="veh-grid">${nums.length ? nums.map((n) => vehChip(n, ui.vehLine)).join("") : `<span class="muted">Numery taborowe tego modelu są w przygotowaniu.</span>`}</div>` : ""}
+  </div>`;
+}
+// numery widziane w ruchu, których nie ma w katalogu
+function vehUnknown(type, op) {
+  const idx = vehIndex().byNum;
+  return Object.entries(vehSeenMap()).filter(([n, s]) => s.type === type && s.op === op && !idx.has(vehNorm(n))).map(([n]) => vehNorm(n)).sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+}
+function vehUnknownCard(type, op) {
+  const nums = vehUnknown(type, op);
+  if (!nums.length) return "";
+  const groups = new Map();
+  for (const n of nums) { const g = (n.match(/^[A-Z]+/) || [""])[0] || "inne"; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(n); }
+  const key = "unk-" + type + "-" + op, open = ui.vehOpen === key, done = nums.filter(vehDone).length;
+  return `<div class="card veh-model veh-unk ${open ? "open" : ""}">
+    <button class="veh-head" onclick="vehOpenToggle('${key}')">
+      <span class="veh-ph ${type}">${VEH_SIL[type]}<i>?</i></span><span class="veh-mt"><b>Nowe pojazdy – model do uzupełnienia</b><span class="muted">${done} / ${nums.length} zaliczonych · widziane w ruchu</span></span><span class="veh-arrow">${open ? "▴" : "▾"}</span></button>
+    ${open ? [...groups.entries()].map(([g, ns]) => `<div class="veh-sub">${esc(g)}…</div><div class="veh-grid">${ns.map((n) => vehChip(n, ui.vehLine)).join("")}</div>`).join("") : ""}
+  </div>`;
+}
+// zaliczone pojazdy wycofane z ruchu (oznaczone w katalogu jako wycofane)
+function vehArchived() {
+  const idx = vehIndex();
+  return Object.entries(state.veh || {}).filter(([n]) => idx.withdrawn.has(n)).sort((a, b) => (a[1].at < b[1].at ? 1 : -1));
+}
+function vehTypeOf(n) {
+  const m = vehIndex().byNum.get(n); if (m) return m.type;
+  const s = vehSeenMap()[n]; return s ? s.type : null;
+}
+function viewVehicles(lineId) {
+  loadVehData();
+  const line = lineId && state.dataset ? state.dataset.lines[lineId] : null;
+  if (line && ui.vehLine !== lineId) ui.vehTab = line.type;
+  ui.vehLine = line ? lineId : null;
+  ui.vehTab ||= "tram";
+  const models = vehIndex().models, mine = Object.keys(state.veh || {});
+  const arch = vehArchived(), archSet = new Set(arch.map((x) => x[0]));
+  const cnt = (t) => mine.filter((n) => !archSet.has(n) && vehTypeOf(n) === t).length;
+  const tabs = `<div class="tabs">${[["tram", "Tramwaje", cnt("tram")], ["bus", "Autobusy", cnt("bus")], ["archive", "Archiwum", arch.length]].map(([t, n, c]) => `<button class="tab ${ui.vehTab === t ? "active" : ""}" onclick="ui.vehTab='${t}'; render()">${n}<span class="count">${c}</span></button>`).join("")}</div>`;
+  const lineArg = line ? `'${esc(lineId)}'` : "";
+  const add = readOnly() ? "" : `<div class="card veh-add">
+      ${line ? `<div class="veh-line"><span class="badge mini ${cls(line)}">${esc(line.number)}</span><span>Jazda linią ${esc(line.number)}: wpisz albo zaznacz numer pojazdu</span><button class="rev-mini" onclick="location.hash='#/pojazdy'" aria-label="Bez linii">×</button></div>` : ""}
+      <div class="veh-row"><input id="vehq" class="search" type="search" placeholder="Numer taborowy, np. HY412" value="${esc(ui.vehQuery || "")}" oninput="vehSearch(this.value)" onkeydown="if(event.key==='Enter')vehAdd(${lineArg})" autocomplete="off" autocapitalize="characters">
+      <button class="btn" onclick="vehAdd(${lineArg})">Zalicz</button></div>
+      <div id="vehRes" class="veh-grid"></div></div>`;
+  let body;
+  if (ui.vehTab === "archive") {
+    body = arch.length ? `<div class="card"><p class="muted" style="margin-top:0">Zaliczone pojazdy, których nie ma już w ruchu ani na liście taboru.</p><div class="veh-grid" style="padding:0">${arch.map(([n]) => vehChip(n)).join("")}</div></div>`
+      : `<div class="empty">Archiwum jest puste. Trafiają tu tylko zaliczone pojazdy wycofane z ruchu.</div>`;
+  } else {
+    const t = ui.vehTab, ops = t === "bus" ? ["MPK", "Mobilis"] : ["MPK"];
+    body = ops.map((op) => {
+      const html = models.filter((m) => m.type === t && (m.op || "MPK") === op).map(vehModelCard).join("") + vehUnknownCard(t, op);
+      return (t === "bus" ? `<div class="section-title">${op}</div>` : "") + (html || `<div class="card"><p class="muted" style="margin:0">${vehLoading || !vehSeen ? "Wczytuję listę pojazdów…" : "Lista modeli jest w przygotowaniu."}</p></div>`);
+    }).join("");
+    const museum = models.filter((m) => m.type === t && m.op === "muzeum");
+    if (museum.length) body += `<div class="section-title">Muzealne</div>` + museum.map(vehModelCard).join("");
+    const lost = mine.filter((n) => !archSet.has(n) && !vehTypeOf(n));
+    if (lost.length) body += `<div class="section-title">Zaliczone spoza listy</div><div class="card"><p class="muted" style="margin-top:0">Numery wpisane ręcznie, których nie ma jeszcze na liście taboru ani wśród pojazdów widzianych w ruchu.</p><div class="veh-grid" style="padding:0">${lost.map((n) => vehChip(n)).join("")}</div></div>`;
+  }
+  const seenN = Object.keys(vehSeenMap()).length;
+  const head = `<div class="card veh-sum"><b>${mine.length}</b> ${mine.length === 1 ? "pojazd zaliczony" : "zaliczonych pojazdów"}${seenN ? `<span class="muted"> · ${seenN} widzianych w ruchu</span>` : ""}</div>`;
+  if (ui.vehQuery) setTimeout(() => vehSearch(ui.vehQuery), 0);
+  return header("Pojazdy", { extra: tabs, back: !!line }) + `<main>${roBanner()}${head}${add}${body}</main>` + nav("vehicle");
 }
 
 // ================= Widoki =================
@@ -724,7 +910,8 @@ function viewLine(id) {
       ${view.perDir ? `<div class="dir-note">${rev ? "Trasa powrotna" : "Trasa w pierwszym kierunku"} · ${order.length} przystanków. Przycisk „Odwróć” pokazuje ${rev ? "pierwszy kierunek" : "drugi kierunek, który jedzie inną trasą"}.</div>` : view.loop ? `<div class="dir-note">Linia okrężna: cała trasa aż do powrotu na pętlę.</div>` : ""}
       <div class="bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
       <div class="meta"><span>Zaliczone ${p.done} z ${p.total} (cała linia)</span><span>${Math.round(p.pct * 100)}%</span></div>
-      ${readOnly() ? "" : `<button class="btn secondary block all-btn" onclick="markAll('${esc(id)}')">${p.done === p.total && p.total ? "Odznacz wszystkie" : "✓ Zaznacz wszystkie"}</button>`}</div>
+      ${readOnly() ? "" : `<button class="btn secondary block all-btn" onclick="markAll('${esc(id)}')">${p.done === p.total && p.total ? "Odznacz wszystkie" : "✓ Zaznacz wszystkie"}</button>
+      <button class="btn secondary block all-btn veh-btn" onclick="location.hash='#/pojazdy/${esc(encodeURIComponent(id))}'"><span class="bi">${ICON.vehicle}</span>Jechałem pojazdem…</button>`}</div>
     <div class="stops">${stops}</div></main>` + nav("lines");
 }
 function markAll(id) {
@@ -1034,7 +1221,7 @@ function viewGuestData() {
       <div style="display:flex; gap:8px"><button class="btn secondary block" onclick="exportData()">Eksportuj</button><button class="btn secondary block" onclick="document.getElementById('importFile').click()">Importuj</button></div></div>
     ${isStandalone() ? "" : `<button class="install-small" onclick="installApp()"><img src="icon-192.png" alt="">Zainstaluj aplikację na telefonie</button>`}
     <button class="btn secondary block" style="margin-top:16px; color:#c8102e" onclick="exitGuest()">Wyjdź z trybu gościa</button>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.3</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.4</p>
   </main>` + nav("data");
 }
 function viewData() {
@@ -1082,7 +1269,7 @@ function viewData() {
     <div class="section-title">Bezpieczeństwo</div>
     <div class="card"><div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn secondary block" onclick="changePassword()">Zmień hasło</button><button class="btn secondary block" onclick="regenRecovery()">Nowy kod reaktywacyjny</button></div>
       <button class="btn secondary block" style="margin-top:8px; color:#c8102e" onclick="logout()">Wyloguj się</button></div>
-    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.3</p>
+    <p class="muted" style="text-align:center; margin-top:20px">Notes MPK · wersja 5.4</p>
   </main>` + nav("data");
 }
 // ---------- osobne strony konta: moje konta, obserwowani, obserwujący ----------
@@ -1430,6 +1617,7 @@ const GMINA_ACH = {
   "Brzeźnica": ["Brzeźnicka wycieczka", "Brzeźnicki dziedzic"],
   "Spytkowice": ["Spytkowickie stawy", "Spytkowicki karp"],
 };
+const VEH_STEPS = [[1, "Pierwsza przejażdżka", "🎟️"], [10, "Dziesiątka w kolekcji", "🔟"], [25, "Kolekcjoner taboru", "📒"], [50, "Pół setki pojazdów", "🚍"], [100, "Setka pojazdów", "💯"], [250, "Znawca taboru", "🔧"], [500, "Encyklopedia taboru", "📚"]];
 const VISIT_STEPS = [[25, "Rozgrzewka", "🚶"], [50, "Bywalec przystanków", "🚏"], [100, "Setka na liczniku", "💯"], [200, "Łowca słupków", "🎯"], [500, "Krakowski nomada", "🧭"], [1000, "Tysiąc przystanków", "🗺️"]];
 const FULL_STEPS = [[25, "Perfekcjonista", "✨"], [50, "Dokładny jak rozkład", "🕰️"], [100, "Złota setka", "🥇"], [200, "Pedant tras", "📐"], [500, "Mistrz kasownika", "🎫"], [1000, "Legenda MPK", "👑"]];
 const STARTED_STEPS = [[25, "Wsiadam i jadę", "🎟️"], [50, "Kolekcjoner numerków", "🔢"], [75, "Miejski obieżyświat", "🧳"], [100, "Setka numerów", "📟"], [150, "Linijny zbieracz", "🗂️"], [200, "Znam każdy numer", "🧠"]];
@@ -1473,6 +1661,12 @@ function computeAchievements() {
     add(pr.id + "g", "gmina", "🟢", names[0], `Odwiedź wszystkie przystanki w gminie ${lab}`, r.visited, r.total);
     add(pr.id + "z", "gmina", "🟡", names[1], `Zalicz w całości wszystkie przystanki w gminie ${lab}`, r.full, r.total);
   }
+  // pojazdy: liczba różnych pojazdów, każdy model w całości, każdy model choć raz
+  const vehN = Object.keys(state.veh || {}).length;
+  for (const [g, name, icon] of VEH_STEPS) add("veh" + g, "veh", icon, name, g === 1 ? "Zalicz pierwszy pojazd" : `Zalicz ${g} różnych pojazdów`, vehN, g);
+  const vms = vehIndex().models.filter((m) => modelNums(m).length);
+  for (const m of vms) { const ns = modelNums(m); add("vm-" + m.id, "veh", "🏅", `Kolekcja: ${m.name}`, `Zalicz wszystkie pojazdy: ${m.name}`, ns.filter(vehDone).length, ns.length); }
+  if (vms.length) add("vmall", "veh", "🎖️", "Każdym modelem choć raz", "Przejedź się każdym modelem pojazdu", vms.filter((m) => modelNums(m).some(vehDone)).length, vms.length);
   return list;
 }
 // zapamiętane zdobycze (per konto) i powiadomienie o nowych
@@ -1502,7 +1696,7 @@ function viewAchievements() {
   if (!regions) loadRegions().then(() => { checkAchievements(true); if (location.hash === "#/osiagniecia") refreshAfterSync(true); }).catch(() => {});
   const list = computeAchievements(), got = lsGet(achKey(), {}) || {};
   const done = list.filter((a) => a.done || got[a.id]).length;
-  const cats = [["dist", "Dzielnice Krakowa"], ["gmina", "Gminy wokół Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["started", "Linie rozpoczęte (choć jeden przystanek)"], ["lines", "Linie zaliczone w całości"]];
+  const cats = [["dist", "Dzielnice Krakowa"], ["gmina", "Gminy wokół Krakowa"], ["stops", "Odwiedzone przystanki"], ["full", "Przystanki zaliczone w całości"], ["started", "Linie rozpoczęte (choć jeden przystanek)"], ["lines", "Linie zaliczone w całości"], ["veh", "Pojazdy"]];
   const card = (a) => {
     const ok = a.done || got[a.id], pct = a.goal ? Math.round((a.cur / a.goal) * 100) : 0;
     return `<div class="ach ${ok ? "ok" : ""} ${(a.cat === "dist" || a.cat === "gmina") && a.id.endsWith("z") ? "gold" : ""}">
@@ -2602,6 +2796,7 @@ function render() {
   else if (h === "#/statystyki") html = viewStats();
   else if (h === "#/archiwum") html = viewArchive();
   else if (h === "#/mapa") html = viewMap();
+  else if (h === "#/pojazdy" || h.startsWith("#/pojazdy/")) html = viewVehicles(h.startsWith("#/pojazdy/") ? decodeURIComponent(h.slice(10)) : null);
   else if (h === "#/dane") html = viewData();
   else if (h === "#/konta") html = viewData();
   else if (h === "#/osiagniecia") html = viewAchievements();
