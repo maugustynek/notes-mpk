@@ -1,6 +1,0 @@
-{
-  "updated": "2026-12-28",
-  "note": "Katalog modeli pojazdów KMK. Każdy model: id, name, type (tram/bus), op (MPK/Mobilis/muzeum), nums (lista numerów) albo ranges ([prefiks, od, do]), photo (opcjonalnie).",
-  "models": [],
-  "withdrawn": []
-}
